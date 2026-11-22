@@ -21,6 +21,7 @@ export function createQueryBuilderMock(result: { data: unknown; error: unknown }
     lte: jest.fn(() => builder),
     order: jest.fn(() => builder),
     limit: jest.fn(() => builder),
+    range: jest.fn(() => builder),
     insert: jest.fn(() => builder),
     upsert: jest.fn(() => builder),
     update: jest.fn(() => builder),
