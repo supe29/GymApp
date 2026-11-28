@@ -13,6 +13,7 @@ phase first needs each asset.
 | 3D mesh (muscle model) | Phase 4 | ✅ Signed off — GO (2026-09-29); **superseded 2026-11-01** by the anatomical mesh below | `/docs/licensing/3d-mesh-license.md` |
 | Anatomical muscle mesh (Z-Anatomy, replaces the 3D mesh above) | Phase 4 | ✅ Signed off — GO (2026-11-01); owner chose Z-Anatomy and accepted CC BY-SA share-alike. Open: confirm BodyParts3D derivative terms with DBCLS before store release | `/docs/licensing/anatomical-mesh-license.md` (options: `/docs/licensing/anatomical-mesh-options.md`) |
 | Generic foods (USDA FoodData Central SR Legacy) | Phase 9 | 🟡 Licensing review complete (2026-10-31) — **awaiting owner sign-off** | `/docs/licensing/food-dataset-licenses.md` |
+| Campaign art (Kingdom Reborn concept images) | Phase 14 | ✅ Approved by owner for in-app use (2026-11-21). Open before store release: record the image generator and confirm its commercial-use terms; confirm the source and rights of `Emberforge.jpg` and `Titan.jpg` (provenance not recorded) | `/docs/licensing/campaign-art-license.md` |
 | Barcode / packaged-product data | Phase 9 | ⏳ Not reviewed — no real source integrated; barcode lookup uses only custom foods + 5 fictional demo rows | To be completed (with OQ-12) before any real barcode source ships |
 
 ## Exercise dataset — summary

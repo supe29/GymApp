@@ -1,8 +1,15 @@
 import { formatRest, type RestBetweenSets } from 'core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 
+import { haptic } from '../../components/fx/haptics';
+import { useMotion } from '../../components/fx/motion';
 import NumberStepper from '../../components/NumberStepper';
+import SessionButton from './SessionButton';
+import SessionIcon from './SessionIcon';
+import { sessionColors as c, sessionStyles as s } from './sessionTheme';
 
 export type SetSyncStatus = 'pending' | 'syncing' | 'synced' | 'failed';
 
@@ -31,6 +38,8 @@ export interface SetLoggerProps {
   headerAccessory?: ReactNode;
   /** FR-5.4: this exercise's rest between sets; logging a set starts it counting down. */
   rest?: RestBetweenSets;
+  /** Small caps line above the name, e.g. "Exercise 2 of 5". */
+  eyebrow?: string;
 }
 
 /**
@@ -79,6 +88,41 @@ const WEIGHT_STEP_KG = 2.5;
 const REPS_STEP = 1;
 const RPE_STEP = 0.5;
 
+const SYNC_STATUS_COLOR: Record<SetSyncStatus, string> = {
+  pending: c.warn,
+  syncing: c.warn,
+  synced: c.success,
+  failed: c.danger,
+};
+
+const RING_SIZE = 72;
+const RING_STROKE = 6;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+/** FR-5.4: the rest countdown as a draining ring (redrawn on each countdown tick). */
+function RestRing({ remaining, total }: { remaining: number; total: number }) {
+  const fraction = total > 0 ? Math.min(1, Math.max(0, remaining / total)) : 0;
+  const center = RING_SIZE / 2;
+  return (
+    <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
+      <Circle cx={center} cy={center} r={RING_RADIUS} stroke="rgba(255,255,255,0.1)" strokeWidth={RING_STROKE} fill="none" />
+      <Circle
+        cx={center}
+        cy={center}
+        r={RING_RADIUS}
+        stroke={c.accent}
+        strokeWidth={RING_STROKE}
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray={`${RING_CIRCUMFERENCE} ${RING_CIRCUMFERENCE}`}
+        strokeDashoffset={RING_CIRCUMFERENCE * (1 - fraction)}
+        transform={`rotate(-90 ${center} ${center})`}
+      />
+    </Svg>
+  );
+}
+
 const SYNC_STATUS_LABEL: Record<SetSyncStatus, string> = {
   pending: 'Pending sync…',
   syncing: 'Syncing…',
@@ -105,7 +149,9 @@ export default function SetLogger({
   previousSet,
   headerAccessory,
   rest,
+  eyebrow,
 }: SetLoggerProps) {
+  const { reduced } = useMotion();
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   // Pre-filled from the prescription (else last time's weight) so a
   // typical set is just "Log set"; values persist after logging, so
@@ -122,6 +168,7 @@ export default function SetLogger({
 
   function handleLogSet() {
     onLogSet({ weightKg, reps, rpe });
+    haptic('success');
     // No rest to count once the prescribed sets are all done.
     const finished = target ? setsLogged + 1 >= target.sets : false;
     setRestEndsAt(rest && !finished ? Date.now() + rest.seconds * 1000 : null);
@@ -134,204 +181,338 @@ export default function SetLogger({
     setRestEndsAt(rest && remaining > 0 ? Date.now() + rest.seconds * 1000 : null);
   }
 
+  const tap = () => haptic('tap');
+
   return (
     <View style={styles.container} testID={`set-logger-${exerciseId}`}>
-      <Text style={styles.title}>{exerciseName}</Text>
-      {target ? (
-        <Text testID={`set-logger-${exerciseId}-target`} style={styles.targetText}>
-          {formatTarget(target)}
-          {' · '}
-          {Math.min(loggedSets.length, target.sets)}/{target.sets} sets done
-        </Text>
-      ) : null}
-      {previousSet?.weightKg != null ? (
-        <Text testID={`set-logger-${exerciseId}-previous`} style={styles.targetText}>
-          Last time: {previousSet.weightKg} kg × {previousSet.reps ?? '-'}
-        </Text>
-      ) : null}
-      {rest ? (
-        <View style={styles.restInfoRow}>
-          <Text testID={`set-logger-${exerciseId}-rest`} style={styles.targetText}>
-            {`Rest ${formatRest(rest.seconds)} between sets`}
-          </Text>
-          <Pressable
-            testID={`set-logger-${exerciseId}-rest-why-toggle`}
-            onPress={() => setShowRestWhy((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel={`Why rest ${formatRest(rest.seconds)} on ${exerciseName}?`}
-            accessibilityState={{ expanded: showRestWhy }}
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
+          <Text style={s.title}>{exerciseName}</Text>
+        </View>
+        {target ? (
+          <View
+            style={styles.progressBadge}
+            accessible
+            accessibilityLabel={`${Math.min(setsLogged, target.sets)} of ${target.sets} sets done`}
           >
-            <Text style={styles.whyLink}>Why?</Text>
-          </Pressable>
+            <Text style={[styles.progressBig, allTargetSetsDone && { color: c.accent }]}>{Math.min(setsLogged, target.sets)}</Text>
+            <Text style={styles.progressSmall}>/{target.sets}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {target ? (
+        <>
+          <Text testID={`set-logger-${exerciseId}-target`} style={styles.targetText}>
+            {formatTarget(target)}
+            {' · '}
+            {Math.min(loggedSets.length, target.sets)}/{target.sets} sets done
+          </Text>
+          <View style={styles.setDots}>
+            {Array.from({ length: target.sets }, (_, i) => (
+              <View key={i} style={[styles.setDot, i < setsLogged && styles.setDotDone]} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {previousSet?.weightKg != null || rest ? (
+        <View style={styles.chipRow}>
+          {previousSet?.weightKg != null ? (
+            <View style={s.chip}>
+              <SessionIcon name="undo" color={c.muted} size={13} />
+              <Text testID={`set-logger-${exerciseId}-previous`} style={s.chipText}>
+                Last time: {previousSet.weightKg} kg × {previousSet.reps ?? '-'}
+              </Text>
+            </View>
+          ) : null}
+          {rest ? (
+            <View style={s.chip}>
+              <SessionIcon name="clock" color={c.muted} size={13} />
+              <Text testID={`set-logger-${exerciseId}-rest`} style={s.chipText}>
+                {`Rest ${formatRest(rest.seconds)} between sets`}
+              </Text>
+              <Pressable
+                testID={`set-logger-${exerciseId}-rest-why-toggle`}
+                onPress={() => setShowRestWhy((v) => !v)}
+                accessibilityRole="button"
+                accessibilityLabel={`Why rest ${formatRest(rest.seconds)} on ${exerciseName}?`}
+                accessibilityState={{ expanded: showRestWhy }}
+                hitSlop={8}
+              >
+                <Text style={styles.whyLink}>Why?</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {rest && showRestWhy ? (
-        <Text testID={`set-logger-${exerciseId}-rest-why`} style={styles.whyText}>
+        <Animated.Text
+          entering={reduced ? undefined : FadeIn.duration(200)}
+          testID={`set-logger-${exerciseId}-rest-why`}
+          style={styles.whyText}
+        >
           {rest.reason}
-        </Text>
+        </Animated.Text>
       ) : null}
-      {headerAccessory}
 
-      {loggedSets.map((set, position) => (
-        <View key={set.id} testID={`set-logger-${exerciseId}-set-${set.setIndex}`} style={styles.loggedRow}>
-          {/* Numbered by position, so deleting a set leaves no gap (set_index stays unique in the DB). */}
-          <Text style={styles.loggedText}>
-            Set {position + 1}: {set.weightKg ?? '-'}kg × {set.reps ?? '-'}
-            {set.rpe != null ? ` @RPE ${set.rpe}` : ''}
-          </Text>
-          <Text
-            testID={`set-logger-${exerciseId}-set-${set.setIndex}-status`}
-            style={[styles.statusText, set.syncStatus === 'failed' && styles.statusFailed]}
-          >
-            {SYNC_STATUS_LABEL[set.syncStatus]}
-          </Text>
-          {set.syncStatus === 'failed' && onRetrySet ? (
-            <Pressable
-              testID={`set-logger-${exerciseId}-set-${set.setIndex}-retry`}
-              onPress={() => onRetrySet(set.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`Retry syncing set ${position + 1}`}
+      {headerAccessory ? <View style={styles.accessory}>{headerAccessory}</View> : null}
+
+      {loggedSets.length > 0 ? (
+        <View style={styles.loggedList}>
+          {loggedSets.map((set, position) => (
+            <Animated.View
+              key={set.id}
+              entering={reduced ? undefined : FadeInDown.duration(260)}
+              layout={reduced ? undefined : LinearTransition.duration(200)}
+              testID={`set-logger-${exerciseId}-set-${set.setIndex}`}
+              style={[styles.loggedRow, position > 0 && styles.loggedRowDivider]}
             >
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
-          ) : null}
-          {onDeleteSet ? (
-            confirmingDeleteId === set.id ? (
-              <View style={styles.deleteConfirmRow}>
-                <Pressable
-                  testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete-confirm`}
-                  onPress={() => {
-                    setConfirmingDeleteId(null);
-                    onDeleteSet(set.id);
-                    handleRestAfterDelete();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Confirm delete set ${position + 1}`}
-                  hitSlop={8}
-                >
-                  <Text style={styles.deleteText}>Delete set</Text>
-                </Pressable>
-                <Pressable
-                  testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete-cancel`}
-                  onPress={() => setConfirmingDeleteId(null)}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                >
-                  <Text style={styles.retryText}>Cancel</Text>
-                </Pressable>
+              {/* Numbered by position, so deleting a set leaves no gap (set_index stays unique in the DB). */}
+              <View style={styles.setNumber}>
+                <Text style={styles.setNumberText}>{position + 1}</Text>
               </View>
-            ) : (
-              <Pressable
-                testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete`}
-                onPress={() => setConfirmingDeleteId(set.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`Delete set ${position + 1} of ${exerciseName}`}
-                hitSlop={8}
-                style={styles.deleteButton}
-              >
-                <Text style={styles.deleteText}>Delete</Text>
-              </Pressable>
-            )
-          ) : null}
+              <View style={styles.loggedMain}>
+                <Text testID={`set-logger-${exerciseId}-set-${set.setIndex}-label`} style={styles.loggedText}>
+                  {`${set.weightKg ?? '-'} kg × ${set.reps ?? '-'}`}
+                  {set.rpe != null ? <Text style={styles.rpeText}>{`  RPE ${set.rpe}`}</Text> : null}
+                </Text>
+                <View style={styles.statusRow}>
+                  <View style={[styles.statusDot, { backgroundColor: SYNC_STATUS_COLOR[set.syncStatus] }]} />
+                  <Text
+                    testID={`set-logger-${exerciseId}-set-${set.setIndex}-status`}
+                    style={[styles.statusText, set.syncStatus === 'failed' && styles.statusFailed]}
+                  >
+                    {SYNC_STATUS_LABEL[set.syncStatus]}
+                  </Text>
+                </View>
+              </View>
+              {set.syncStatus === 'failed' && onRetrySet ? (
+                <Pressable
+                  testID={`set-logger-${exerciseId}-set-${set.setIndex}-retry`}
+                  onPress={() => onRetrySet(set.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Retry syncing set ${position + 1}`}
+                  style={styles.iconPill}
+                  hitSlop={6}
+                >
+                  <SessionIcon name="retry" color={c.text} size={14} />
+                  <Text style={styles.iconPillText}>Retry</Text>
+                </Pressable>
+              ) : null}
+              {onDeleteSet ? (
+                confirmingDeleteId === set.id ? (
+                  <View style={styles.deleteConfirmRow}>
+                    <Pressable
+                      testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete-confirm`}
+                      onPress={() => {
+                        setConfirmingDeleteId(null);
+                        onDeleteSet(set.id);
+                        handleRestAfterDelete();
+                        haptic('warning');
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Confirm delete set ${position + 1}`}
+                      hitSlop={8}
+                      style={[styles.iconPill, styles.dangerPill]}
+                    >
+                      <Text style={[styles.iconPillText, { color: c.danger }]}>Delete set</Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete-cancel`}
+                      onPress={() => setConfirmingDeleteId(null)}
+                      accessibilityRole="button"
+                      hitSlop={8}
+                      style={styles.iconPill}
+                    >
+                      <Text style={styles.iconPillText}>Cancel</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    testID={`set-logger-${exerciseId}-set-${set.setIndex}-delete`}
+                    onPress={() => setConfirmingDeleteId(set.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete set ${position + 1} of ${exerciseName}`}
+                    hitSlop={8}
+                    style={styles.trashButton}
+                  >
+                    <SessionIcon name="trash" color={c.muted} size={16} />
+                  </Pressable>
+                )
+              ) : null}
+            </Animated.View>
+          ))}
         </View>
-      ))}
+      ) : null}
 
       {restRemaining !== null && !allTargetSetsDone ? (
         restRemaining > 0 ? (
-          <View testID={`set-logger-${exerciseId}-rest-countdown`} style={styles.restBox} accessibilityLiveRegion="polite">
-            <Text style={styles.restLabel}>Rest</Text>
-            <Text testID={`set-logger-${exerciseId}-rest-remaining`} style={styles.restTime}>
-              {formatRest(restRemaining)}
-            </Text>
-          </View>
+          <Animated.View
+            entering={reduced ? undefined : FadeIn.duration(220)}
+            testID={`set-logger-${exerciseId}-rest-countdown`}
+            style={styles.restBox}
+            accessibilityLiveRegion="polite"
+          >
+            <View style={styles.ringWrap}>
+              <RestRing remaining={restRemaining} total={rest?.seconds ?? restRemaining} />
+              <View style={styles.ringCenter}>
+                <SessionIcon name="clock" color={c.accent} size={18} />
+              </View>
+            </View>
+            <View style={styles.restTextCol}>
+              <Text style={s.eyebrow}>Resting</Text>
+              <Text testID={`set-logger-${exerciseId}-rest-remaining`} style={styles.restTime}>
+                {formatRest(restRemaining)}
+              </Text>
+            </View>
+            <Pressable
+              testID={`set-logger-${exerciseId}-rest-skip`}
+              onPress={() => setRestEndsAt(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Skip rest"
+              style={styles.iconPill}
+              hitSlop={6}
+            >
+              <SessionIcon name="skip" color={c.text} size={14} />
+              <Text style={styles.iconPillText}>Skip</Text>
+            </Pressable>
+          </Animated.View>
         ) : (
-          <View testID={`set-logger-${exerciseId}-rest-over`} style={[styles.restBox, styles.restOverBox]} accessibilityLiveRegion="polite">
-            <Text style={styles.restOverText}>{`Rest over. Ready for set ${setsLogged + 1}.`}</Text>
-          </View>
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(220)} style={[styles.restBox, styles.restOverBox]}>
+            <SessionIcon name="check" color={c.success} size={20} />
+            <View testID={`set-logger-${exerciseId}-rest-over`} accessibilityLiveRegion="polite">
+              <Text style={styles.restOverText}>{`Rest over. Ready for set ${setsLogged + 1}.`}</Text>
+            </View>
+          </Animated.View>
         )
       ) : null}
 
-      <View style={styles.stepperRow}>
-        <Text style={styles.stepperLabel}>Weight (kg)</Text>
-        <NumberStepper
-          testID={`set-logger-${exerciseId}-weight`}
-          label="weight"
-          value={weightKg}
-          onChange={setWeightKg}
-          step={WEIGHT_STEP_KG}
-        />
+      <View style={styles.inputPanel}>
+        <View style={styles.stepperRow}>
+          <View>
+            <Text style={styles.stepperLabel}>Weight</Text>
+            <Text style={styles.stepperUnit}>kg</Text>
+          </View>
+          <NumberStepper
+            testID={`set-logger-${exerciseId}-weight`}
+            label="weight"
+            value={weightKg}
+            onChange={setWeightKg}
+            step={WEIGHT_STEP_KG}
+            variant="dark"
+            onStep={tap}
+          />
+        </View>
+
+        <View style={[styles.stepperRow, styles.stepperDivider]}>
+          <Text style={styles.stepperLabel}>Reps</Text>
+          <NumberStepper
+            testID={`set-logger-${exerciseId}-reps`}
+            label="reps"
+            value={reps}
+            onChange={(v) => setReps(v == null ? null : Math.round(v))}
+            step={REPS_STEP}
+            variant="dark"
+            onStep={tap}
+          />
+        </View>
+
+        <View style={[styles.stepperRow, styles.stepperDivider]}>
+          <View>
+            <Text style={styles.stepperLabel}>RPE</Text>
+            <Text style={styles.stepperUnit}>optional</Text>
+          </View>
+          <NumberStepper
+            testID={`set-logger-${exerciseId}-rpe`}
+            label="RPE"
+            value={rpe}
+            onChange={setRpe}
+            step={RPE_STEP}
+            min={RPE_STEP}
+            max={10}
+            clearable
+            placeholder="-"
+            variant="dark"
+            onStep={tap}
+          />
+        </View>
       </View>
 
-      <View style={styles.stepperRow}>
-        <Text style={styles.stepperLabel}>Reps</Text>
-        <NumberStepper
-          testID={`set-logger-${exerciseId}-reps`}
-          label="reps"
-          value={reps}
-          onChange={(v) => setReps(v == null ? null : Math.round(v))}
-          step={REPS_STEP}
-        />
-      </View>
-
-      <View style={styles.stepperRow}>
-        <Text style={styles.stepperLabel}>RPE (optional)</Text>
-        <NumberStepper
-          testID={`set-logger-${exerciseId}-rpe`}
-          label="RPE"
-          value={rpe}
-          onChange={setRpe}
-          step={RPE_STEP}
-          min={RPE_STEP}
-          max={10}
-          clearable
-          placeholder="-"
-        />
-      </View>
-
-      <Pressable testID={`set-logger-${exerciseId}-log-button`} style={styles.logButton} onPress={handleLogSet} accessibilityRole="button">
-        <Text style={styles.logButtonText}>Log set</Text>
-      </Pressable>
+      <SessionButton
+        testID={`set-logger-${exerciseId}-log-button`}
+        label={`Log set ${setsLogged + 1}`}
+        onPress={handleLogSet}
+        haptic={null}
+        icon={<SessionIcon name="check" color={c.accentInk} size={18} />}
+        style={styles.logButton}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 20 },
-  title: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
-  targetText: { fontSize: 14, color: '#444', marginBottom: 8 },
-  loggedRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: 8 },
-  loggedText: { fontSize: 14 },
-  statusText: { fontSize: 12, color: '#666' },
-  statusFailed: { color: '#b00020', fontWeight: '600' },
-  retryText: { fontSize: 12, color: '#111', fontWeight: '600', textDecorationLine: 'underline' },
-  deleteButton: { marginLeft: 'auto' },
-  deleteConfirmRow: { flexDirection: 'row', gap: 12, marginLeft: 'auto' },
-  deleteText: { fontSize: 12, color: '#b00020', fontWeight: '600', textDecorationLine: 'underline' },
-  stepperRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  stepperLabel: { fontSize: 14, fontWeight: '600' },
-  logButton: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
+  container: {},
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  headerText: { flex: 1, gap: 4 },
+  progressBadge: { flexDirection: 'row', alignItems: 'baseline' },
+  progressBig: { color: c.text, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  progressSmall: { color: c.muted, fontSize: 16, fontWeight: '700' },
+  targetText: { fontSize: 13, color: c.muted, marginTop: 6 },
+  setDots: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  setDot: { flex: 1, maxWidth: 48, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)' },
+  setDotDone: { backgroundColor: c.accent },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  whyLink: { fontSize: 12, color: c.accent, fontWeight: '700' },
+  whyText: { fontSize: 12, color: c.muted, marginTop: 8, lineHeight: 17 },
+  accessory: { marginTop: 14 },
+  loggedList: { marginTop: 14, backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 16, paddingHorizontal: 12 },
+  loggedRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 10 },
+  loggedRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  setNumber: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.accentDim, alignItems: 'center', justifyContent: 'center' },
+  setNumberText: { color: c.accent, fontWeight: '800', fontSize: 13 },
+  loggedMain: { flex: 1, gap: 2 },
+  loggedText: { fontSize: 16, color: c.text, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rpeText: { fontSize: 12, color: c.muted, fontWeight: '700' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 11, color: c.muted },
+  statusFailed: { color: c.danger, fontWeight: '700' },
+  iconPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
+    gap: 4,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: c.cardStrong,
   },
-  logButtonText: { color: '#fff', fontWeight: '600' },
-  restInfoRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  whyLink: { fontSize: 12, color: '#555', textDecorationLine: 'underline' },
-  whyText: { fontSize: 12, color: '#666', marginBottom: 8 },
+  iconPillText: { color: c.text, fontSize: 12, fontWeight: '700' },
+  dangerPill: { backgroundColor: c.dangerDim },
+  trashButton: { padding: 6, borderRadius: 999 },
+  deleteConfirmRow: { flexDirection: 'row', gap: 6 },
+  inputPanel: { marginTop: 14, backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 4 },
+  stepperRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
+  stepperDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+  stepperLabel: { fontSize: 15, fontWeight: '700', color: c.text },
+  stepperUnit: { fontSize: 11, color: c.muted, marginTop: 1 },
+  logButton: { marginTop: 14 },
   restBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#111',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginTop: 10,
+    gap: 14,
+    backgroundColor: 'rgba(198,255,61,0.06)',
+    borderColor: 'rgba(198,255,61,0.22)',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    marginTop: 14,
   },
-  restLabel: { color: '#ccc', fontSize: 14, fontWeight: '600' },
-  restTime: { color: '#fff', fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  restOverBox: { backgroundColor: '#e3f1e4' },
-  restOverText: { color: '#2e7d32', fontSize: 15, fontWeight: '700' },
+  ringWrap: { width: RING_SIZE, height: RING_SIZE },
+  ringCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  restTextCol: { flex: 1, gap: 2 },
+  restTime: { color: c.text, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  restOverBox: { backgroundColor: c.successDim, borderColor: 'rgba(52,211,153,0.3)' },
+  restOverText: { color: c.success, fontSize: 15, fontWeight: '800' },
 });

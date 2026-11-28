@@ -28,6 +28,7 @@ People who want to train and manage their diet toward a specific goal (fat loss,
 - Progress tracking: weight trend over time, automatically-derived strength PRs, and a per-day body view. The body view shows on the 3D model how much of each muscle's planned work for that day has been done, and what is left.
 - Account creation and sign-in (email/password and social login).
 - Available on both web and mobile.
+- Campaign (optional, opt-in): a solo fantasy game layer, *Kingdom Reborn*, where planned workouts and planned rest earn capped rewards that restore a kingdom, level a hero, unlock companions and open a turn-based boss fight. It rewards following the plan, never training beyond it, and turning it off leaves the rest of the app unchanged.
 
 ## Out of Scope (V1)
 - AI/LLM-generated workout or nutrition plans — the actual plan numbers come from deterministic rules/formulas, not a model. An LLM-based coaching/chat layer may be added later strictly as an assistive layer on top, not as the source of plan numbers.

@@ -1,6 +1,6 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type TabIconName = 'dashboard' | 'plan' | 'nutrition' | 'progress' | 'profile';
+export type TabIconName = 'dashboard' | 'plan' | 'nutrition' | 'progress' | 'campaign' | 'profile';
 
 export interface TabIconProps {
   name: TabIconName;
@@ -41,6 +41,12 @@ export default function TabIcon({ name, color, size }: TabIconProps) {
         <>
           <Path d="M3 20h18" {...stroke} />
           <Path d="M5 16l5-5 4 3 6-7" {...stroke} />
+        </>
+      ) : null}
+      {name === 'campaign' ? (
+        <>
+          <Path d="M4 20V9l3 2V6l3 2V4l2 2 2-2v4l3-2v5l3-2v11z" {...stroke} />
+          <Path d="M10 20v-4h4v4" {...stroke} />
         </>
       ) : null}
       {name === 'profile' ? (

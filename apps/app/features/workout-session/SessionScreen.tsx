@@ -27,18 +27,28 @@ import {
   type ProgressionAction,
   type UnitPreference,
 } from 'core';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import ExerciseDemoPanel, { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ExercisePicker from '../../components/ExercisePicker';
+import { staggerIn, useMotion } from '../../components/fx/motion';
+import PressableScale from '../../components/fx/PressableScale';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import ProgressionSuggestionCard from '../plan/ProgressionSuggestionCard';
 import NewPersonalRecordCard from '../progress/NewPersonalRecordCard';
 import { createOfflineQueue, generateLocalId, type OfflineQueueHandle } from './offlineQueue';
 import SetLogger, { type LoggedSetDisplay, type PreviousSet } from './SetLogger';
+import CampaignRewardCard from '../campaign/CampaignRewardCard';
+import { awardCampaignForSession, type CampaignSessionReward } from '../campaign/campaignData';
 import { buildSummaryForSession } from './buildSummaryForSession';
+import SessionButton from './SessionButton';
+import SessionIcon, { type SessionIconName } from './SessionIcon';
 import SessionSummary from './SessionSummary';
+import { sessionColors as c, sessionStyles as s } from './sessionTheme';
+import SubstituteSheet from './SubstituteSheet';
 
 export interface SessionScreenProps {
   client?: GymSupabaseClient;
@@ -114,6 +124,7 @@ export default function SessionScreen({
   mergedPlannedSessionId,
   onSessionCompleted,
 }: SessionScreenProps) {
+  const { reduced } = useMotion();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [workoutSessionId, setWorkoutSessionId] = useState<string | null>(null);
@@ -125,6 +136,7 @@ export default function SessionScreen({
   const [confirmingIncomplete, setConfirmingIncomplete] = useState(false);
   const [suggestionCards, setSuggestionCards] = useState<SuggestionCardState[]>([]);
   const [newPrCards, setNewPrCards] = useState<NewPrCardState[]>([]);
+  const [campaignReward, setCampaignReward] = useState<CampaignSessionReward | null>(null);
   const [unitPreference, setUnitPreference] = useState<UnitPreference>('metric');
   const [profileGoal, setProfileGoal] = useState<{ goal: Goal; fitnessLevel: FitnessLevel } | null>(null);
   // FR-5.4: each exercise's rest between sets, from the user's goal and the exercise's mechanic.
@@ -453,9 +465,11 @@ export default function SessionScreen({
     const newPrs = deriveNewPersonalRecords(confirmedLogs, priorLogs);
 
     const prCards: NewPrCardState[] = [];
+    const newPrIds: string[] = [];
     for (const pr of newPrs) {
       const createRes = await createPersonalRecord(client, userId, pr);
       if (createRes.data) {
+        newPrIds.push(createRes.data.id);
         const slot = slots.find((s) => s.exerciseId === pr.exerciseId);
         prCards.push({
           exerciseId: pr.exerciseId,
@@ -498,9 +512,29 @@ export default function SessionScreen({
       completedPlannedSessionId: plannedSessionId,
     });
 
+    // FR-10.5/AC-23: Campaign rewards for the planned work only (prescribed
+    // sets, capped). Best-effort and skipped when the Campaign is off.
+    const loggedSetsByExercise = new Map<string, number>();
+    for (const log of confirmedLogs) loggedSetsByExercise.set(log.exerciseId, (loggedSetsByExercise.get(log.exerciseId) ?? 0) + 1);
+    const reward = await awardCampaignForSession({
+      client,
+      userId,
+      workoutSessionId,
+      plannedSessionId,
+      exercises: slots.map((slot) => ({
+        exerciseId: slot.exerciseId,
+        targetSets: slot.id.startsWith('added-') ? null : slot.targetSets,
+        loggedSets: slot.skipped ? 0 : (loggedSetsByExercise.get(slot.exerciseId) ?? 0),
+        primaryMuscleKeys: musclesByExerciseId.get(slot.exerciseId)?.primary ?? [],
+        secondaryMuscleKeys: musclesByExerciseId.get(slot.exerciseId)?.secondary ?? [],
+      })),
+      newPrIds,
+    });
+
     setCompleting(false);
     setSuggestionCards(cards);
     setNewPrCards(prCards);
+    setCampaignReward(reward);
     setCompletedSummary(built);
   }
 
@@ -542,8 +576,11 @@ export default function SessionScreen({
 
   if (!loaded) {
     return (
-      <View style={styles.container}>
-        <Text testID="session-screen-loading">Loading...</Text>
+      <View style={[s.screen, styles.loading]}>
+        <ActivityIndicator color={c.accent} />
+        <Text testID="session-screen-loading" style={styles.loadingText}>
+          Loading...
+        </Text>
       </View>
     );
   }
@@ -556,6 +593,7 @@ export default function SessionScreen({
         aiFacts={completedSummary.aiFacts}
         unitPreference={unitPreference}
         onDone={handleDoneReviewingSuggestions}
+        campaignSection={campaignReward ? <CampaignRewardCard reward={campaignReward} /> : undefined}
         prSection={
           newPrCards.length > 0
             ? newPrCards.map((card) => (
@@ -608,169 +646,351 @@ export default function SessionScreen({
     });
   }
 
+  const substituteSlot = slots.find((slot) => slot.showSubstituteOptions && !slot.skipped) ?? null;
+  const activeSlots = slots.filter((slot) => !slot.skipped);
+  const targetSetTotal = activeSlots.reduce((sum, slot) => sum + slot.targetSets, 0);
+  const loggedSetTotal = activeSlots.reduce((sum, slot) => sum + Math.min(slot.loggedSets.length, slot.targetSets || Infinity), 0);
+
   return (
-    <ScrollView style={styles.container} testID="session-screen">
-      {error ? (
-        <Text testID="session-screen-error" style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
+    <View style={s.screen}>
+      <ScrollView style={s.screen} contentContainerStyle={s.content} testID="session-screen">
+        <SessionHeader
+          name={sessionMeta.name}
+          startedAt={sessionMeta.startedAt}
+          loggedSets={loggedSetTotal}
+          targetSets={targetSetTotal}
+          exerciseCount={activeSlots.length}
+        />
 
-      {slots.map((slot) => (
-        <View key={slot.id} style={styles.slotContainer}>
-          {slot.skipped ? (
-            <View testID={`session-slot-${slot.id}-skipped`} style={styles.skippedRow}>
-              <Text style={styles.skippedText}>{slot.exerciseName} (skipped)</Text>
-            </View>
-          ) : (
-            <SetLogger
-              exerciseId={slot.exerciseId}
-              exerciseName={slot.exerciseName}
-              loggedSets={slot.loggedSets}
-              onLogSet={(input) => handleLogSet(slot.id, input)}
-              onRetrySet={handleRetrySet}
-              onDeleteSet={(id) => void handleDeleteSet(slot.id, id)}
-              previousSet={slot.previousSet ?? undefined}
-              rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
-              headerAccessory={
-                hiddenDemoSlotIds.has(slot.id) ? null : (
-                  <ExerciseDemoPanel
-                    exerciseName={slot.exerciseName}
-                    muscles={musclesForExercise(slot.exerciseId)}
-                    testID={`session-slot-${slot.id}-demo`}
-                  />
-                )
-              }
-              target={
-                slot.targetSets > 0
-                  ? {
-                      sets: slot.targetSets,
-                      repsMin: slot.targetRepsMin,
-                      repsMax: slot.targetRepsMax,
-                      weightKg: slot.targetWeightKg,
-                    }
-                  : undefined
-              }
+        {error ? (
+          <View style={styles.errorBox}>
+            <Text testID="session-screen-error" style={styles.errorText} accessibilityRole="alert">
+              {error}
+            </Text>
+          </View>
+        ) : null}
+
+        {slots.map((slot, index) => (
+          <Animated.View key={slot.id} entering={staggerIn(index, reduced)}>
+            {slot.skipped ? (
+              <View style={[s.card, styles.skippedCard]}>
+                <View testID={`session-slot-${slot.id}-skipped`} style={styles.skippedRow}>
+                  <SessionIcon name="skip" color={c.faint} size={16} />
+                  <Text style={styles.skippedText} numberOfLines={1}>
+                    {slot.exerciseName}
+                  </Text>
+                  <Text style={styles.skippedTag}>Skipped</Text>
+                </View>
+                <ActionPill
+                  testID={`session-slot-${slot.id}-skip`}
+                  icon="undo"
+                  label="Unskip"
+                  onPress={() => handleSkip(slot.id)}
+                />
+              </View>
+            ) : (
+              <Animated.View key={slot.exerciseId} entering={reduced ? undefined : FadeIn.duration(320)} style={s.card}>
+                <SetLogger
+                  exerciseId={slot.exerciseId}
+                  exerciseName={slot.exerciseName}
+                  eyebrow={`Exercise ${index + 1} of ${slots.length}`}
+                  loggedSets={slot.loggedSets}
+                  onLogSet={(input) => handleLogSet(slot.id, input)}
+                  onRetrySet={handleRetrySet}
+                  onDeleteSet={(id) => void handleDeleteSet(slot.id, id)}
+                  previousSet={slot.previousSet ?? undefined}
+                  rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
+                  headerAccessory={
+                    <>
+                      <View style={styles.actionBar}>
+                        <ActionPill
+                          testID={`session-slot-${slot.id}-substitute-toggle`}
+                          icon="swap"
+                          label="Swap"
+                          accent
+                          onPress={() => toggleSubstituteOptions(slot.id)}
+                          accessibilityLabel={`Swap ${slot.exerciseName} for another exercise`}
+                          accessibilityState={{ expanded: slot.showSubstituteOptions }}
+                        />
+                        <ActionPill
+                          testID={`session-slot-${slot.id}-demo-toggle`}
+                          icon={hiddenDemoSlotIds.has(slot.id) ? 'eye' : 'eye-off'}
+                          label={hiddenDemoSlotIds.has(slot.id) ? 'Show demo' : 'Hide demo'}
+                          onPress={() => toggleDemo(slot.id)}
+                          accessibilityLabel={`${hiddenDemoSlotIds.has(slot.id) ? 'Show' : 'Hide'} how to do ${slot.exerciseName}`}
+                          accessibilityState={{ expanded: !hiddenDemoSlotIds.has(slot.id) }}
+                        />
+                        <ActionPill
+                          testID={`session-slot-${slot.id}-skip`}
+                          icon="skip"
+                          label="Skip"
+                          onPress={() => handleSkip(slot.id)}
+                        />
+                      </View>
+                      {hiddenDemoSlotIds.has(slot.id) ? null : (
+                        <ExerciseDemoPanel
+                          exerciseName={slot.exerciseName}
+                          muscles={musclesForExercise(slot.exerciseId)}
+                          testID={`session-slot-${slot.id}-demo`}
+                          variant="dark"
+                        />
+                      )}
+                    </>
+                  }
+                  target={
+                    slot.targetSets > 0
+                      ? {
+                          sets: slot.targetSets,
+                          repsMin: slot.targetRepsMin,
+                          repsMax: slot.targetRepsMax,
+                          weightKg: slot.targetWeightKg,
+                        }
+                      : undefined
+                  }
+                />
+              </Animated.View>
+            )}
+          </Animated.View>
+        ))}
+
+        <PressableScale
+          testID="session-add-exercise-toggle"
+          style={styles.addCard}
+          onPress={() => setShowAddExercise((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showAddExercise }}
+        >
+          <View style={styles.addIcon}>
+            <SessionIcon name={showAddExercise ? 'close' : 'plus'} color={c.accent} size={18} />
+          </View>
+          <Text style={styles.addText}>{showAddExercise ? 'Close' : 'Add exercise'}</Text>
+        </PressableScale>
+        {showAddExercise ? (
+          <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} testID="session-add-exercise-options" style={s.card}>
+            <ExercisePicker
+              exercises={addableExercises}
+              onSelect={handleAddExercise}
+              testIDPrefix="session-add-exercise"
+              autoFocus
+              variant="dark"
             />
-          )}
+          </Animated.View>
+        ) : null}
 
-          <View style={styles.slotActions}>
-            <Pressable testID={`session-slot-${slot.id}-skip`} onPress={() => handleSkip(slot.id)} accessibilityRole="button">
-              <Text style={styles.actionText}>{slot.skipped ? 'Unskip' : 'Skip'}</Text>
-            </Pressable>
-            {!slot.skipped ? (
-              <Pressable
-                testID={`session-slot-${slot.id}-substitute-toggle`}
-                onPress={() => toggleSubstituteOptions(slot.id)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: slot.showSubstituteOptions }}
-              >
-                <Text style={styles.actionText}>Substitute</Text>
-              </Pressable>
-            ) : null}
-            {!slot.skipped ? (
-              <Pressable
-                testID={`session-slot-${slot.id}-demo-toggle`}
-                onPress={() => toggleDemo(slot.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${hiddenDemoSlotIds.has(slot.id) ? 'Show' : 'Hide'} how to do ${slot.exerciseName}`}
-                accessibilityState={{ expanded: !hiddenDemoSlotIds.has(slot.id) }}
-              >
-                <Text style={styles.actionText}>{hiddenDemoSlotIds.has(slot.id) ? 'Show demo' : 'Hide demo'}</Text>
-              </Pressable>
-            ) : null}
-          </View>
+        {slots.some((slot) => !slot.skipped && !hiddenDemoSlotIds.has(slot.id)) ? <DemoModelCredit variant="dark" /> : null}
+      </ScrollView>
 
-          {slot.showSubstituteOptions ? (
-            <View testID={`session-slot-${slot.id}-substitute-options`}>
-              {substituteOptionsFor(slot).map((candidate) => (
-                <Pressable
-                  key={candidate.id}
-                  testID={`session-slot-${slot.id}-substitute-option-${candidate.id}`}
-                  style={styles.optionRow}
-                  onPress={() => handleSubstitute(slot.id, candidate)}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.optionText}>{candidate.name}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ))}
-
-      <Pressable
-        testID="session-add-exercise-toggle"
-        style={styles.button}
-        onPress={() => setShowAddExercise((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showAddExercise }}
-      >
-        <Text style={styles.buttonText}>Add exercise</Text>
-      </Pressable>
-      {showAddExercise ? (
-        <View testID="session-add-exercise-options">
-          <ExercisePicker exercises={addableExercises} onSelect={handleAddExercise} testIDPrefix="session-add-exercise" autoFocus />
-        </View>
-      ) : null}
-
-      {confirmingIncomplete ? (
-        <View testID="session-complete-warning" style={styles.warningBox} accessibilityRole="alert">
-          <Text style={styles.warningText}>
-            {untouchedSlots.length === 1
-              ? `${untouchedSlots[0].exerciseName} has no sets logged.`
-              : `${untouchedSlots.length} exercises have no sets logged.`}{' '}
-            Skip them or log sets first, or complete anyway and they will count as missed.
-          </Text>
-          <View style={styles.warningActions}>
-            <Pressable
-              testID="session-complete-keep-training"
-              onPress={() => setConfirmingIncomplete(false)}
-              accessibilityRole="button"
+      <View style={styles.footer} pointerEvents="box-none">
+        <LinearGradient colors={['rgba(11,13,16,0)', 'rgba(11,13,16,0.92)', c.bg]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <View style={styles.footerInner}>
+          {confirmingIncomplete ? (
+            <Animated.View
+              entering={reduced ? undefined : FadeIn.duration(200)}
+              testID="session-complete-warning"
+              style={styles.warningBox}
+              accessibilityRole="alert"
             >
-              <Text style={styles.actionText}>Keep training</Text>
-            </Pressable>
-            <Pressable testID="session-complete-confirm" onPress={handleCompleteSession} accessibilityRole="button">
-              <Text style={styles.actionText}>Complete anyway</Text>
-            </Pressable>
-          </View>
+              <Text style={styles.warningText}>
+                {untouchedSlots.length === 1
+                  ? `${untouchedSlots[0].exerciseName} has no sets logged.`
+                  : `${untouchedSlots.length} exercises have no sets logged.`}{' '}
+                Skip them or log sets first, or complete anyway and they will count as missed.
+              </Text>
+              <View style={styles.warningActions}>
+                <ActionPill testID="session-complete-keep-training" label="Keep training" onPress={() => setConfirmingIncomplete(false)} />
+                <ActionPill testID="session-complete-confirm" label="Complete anyway" warn onPress={handleCompleteSession} />
+              </View>
+            </Animated.View>
+          ) : null}
+          <SessionButton
+            testID="session-complete-button"
+            label={completing ? 'Completing…' : 'Complete session'}
+            disabled={completing}
+            onPress={handleCompletePress}
+            haptic="impact"
+            icon={<SessionIcon name="flag" color={c.accentInk} size={18} />}
+          />
+        </View>
+      </View>
+
+      <SubstituteSheet
+        visible={substituteSlot !== null}
+        slotId={substituteSlot?.id ?? ''}
+        exerciseName={substituteSlot?.exerciseName ?? ''}
+        candidates={substituteSlot ? substituteOptionsFor(substituteSlot) : []}
+        onSelect={(candidate) => substituteSlot && handleSubstitute(substituteSlot.id, candidate)}
+        onClose={() => substituteSlot && toggleSubstituteOptions(substituteSlot.id)}
+      />
+    </View>
+  );
+}
+
+function formatElapsed(totalSeconds: number): string {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const sec = totalSeconds % 60;
+  const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+  return `${h > 0 ? `${h}:` : ''}${mm}:${String(sec).padStart(2, '0')}`;
+}
+
+/** Elapsed time since the session started; ticks on its own so the screen doesn't re-render every second. */
+function ElapsedTime({ startedAt }: { startedAt: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+  const started = startedAt ? Date.parse(startedAt) : NaN;
+  const seconds = Number.isFinite(started) ? Math.max(0, Math.floor((now - started) / 1000)) : 0;
+  return (
+    <Text testID="session-elapsed" style={styles.elapsed}>
+      {formatElapsed(seconds)}
+    </Text>
+  );
+}
+
+function SessionHeader({
+  name,
+  startedAt,
+  loggedSets,
+  targetSets,
+  exerciseCount,
+}: {
+  name: string;
+  startedAt: string | null;
+  loggedSets: number;
+  targetSets: number;
+  exerciseCount: number;
+}) {
+  const fraction = targetSets > 0 ? Math.min(1, loggedSets / targetSets) : 0;
+  return (
+    <View testID="session-header" style={styles.header}>
+      <LinearGradient colors={['rgba(198,255,61,0.10)', 'rgba(198,255,61,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.headerTop}>
+        <View style={styles.liveBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>Live</Text>
+        </View>
+        <ElapsedTime startedAt={startedAt} />
+      </View>
+      <Text style={styles.headerTitle} numberOfLines={2}>
+        {name}
+      </Text>
+      <View style={styles.headerStats}>
+        <Text style={styles.headerStat}>
+          <Text style={styles.headerStatValue}>{loggedSets}</Text>
+          {targetSets > 0 ? `/${targetSets}` : ''} sets
+        </Text>
+        <Text style={styles.headerStat}>
+          <Text style={styles.headerStatValue}>{exerciseCount}</Text> exercises
+        </Text>
+      </View>
+      {targetSets > 0 ? (
+        <View
+          style={styles.progressTrack}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: targetSets, now: loggedSets }}
+        >
+          <View style={[styles.progressFill, { width: `${fraction * 100}%` }]} />
         </View>
       ) : null}
+    </View>
+  );
+}
 
-      <Pressable
-        testID="session-complete-button"
-        style={styles.button}
-        disabled={completing}
-        onPress={handleCompletePress}
-        accessibilityRole="button"
-      >
-        <Text style={styles.buttonText}>{completing ? 'Completing…' : 'Complete session'}</Text>
-      </Pressable>
-      {slots.some((slot) => !slot.skipped && !hiddenDemoSlotIds.has(slot.id)) ? <DemoModelCredit /> : null}
-    </ScrollView>
+function ActionPill({
+  testID,
+  icon,
+  label,
+  onPress,
+  accent = false,
+  warn = false,
+  accessibilityLabel,
+  accessibilityState,
+}: {
+  testID: string;
+  icon?: SessionIconName;
+  label: string;
+  onPress: () => void;
+  accent?: boolean;
+  warn?: boolean;
+  accessibilityLabel?: string;
+  accessibilityState?: { expanded?: boolean };
+}) {
+  const color = accent ? c.accent : warn ? c.warn : c.text;
+  return (
+    <PressableScale
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      hitSlop={4}
+      style={[s.pill, accent && styles.pillAccent, warn && styles.pillWarn]}
+    >
+      {icon ? <SessionIcon name={icon} color={color} size={15} /> : null}
+      <Text style={[s.pillText, { color }]}>{label}</Text>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 16 },
-  error: { color: '#b00020', marginBottom: 12 },
-  warningBox: { backgroundColor: '#fff4e5', borderRadius: 8, padding: 12, marginTop: 12 },
-  warningText: { color: '#5c3b00', marginBottom: 8 },
-  warningActions: { flexDirection: 'row', justifyContent: 'space-between' },
-  slotContainer: { marginBottom: 16, borderBottomWidth: 1, borderBottomColor: '#eee', paddingBottom: 12 },
-  skippedRow: { paddingVertical: 10 },
-  skippedText: { color: '#666', fontStyle: 'italic' },
-  slotActions: { flexDirection: 'row', gap: 16, marginTop: 8 },
-  actionText: { color: '#111', fontWeight: '600', textDecorationLine: 'underline' },
-  optionRow: { paddingVertical: 8 },
-  optionText: { fontSize: 14 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
-    alignItems: 'center',
-    marginTop: 16,
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadingText: { color: c.muted, fontSize: 14, fontWeight: '600' },
+  header: {
+    borderRadius: 24,
+    padding: 18,
+    marginBottom: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.bgRaised,
   },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: c.accentDim,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: c.accent },
+  liveText: { color: c.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  elapsed: { color: c.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  headerTitle: { color: c.text, fontSize: 26, fontWeight: '900', marginTop: 12, letterSpacing: -0.3 },
+  headerStats: { flexDirection: 'row', gap: 16, marginTop: 6 },
+  headerStat: { color: c.muted, fontSize: 13, fontWeight: '600' },
+  headerStatValue: { color: c.text, fontWeight: '800' },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 14, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3, backgroundColor: c.accent },
+  errorBox: { backgroundColor: c.dangerDim, borderRadius: 14, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(255,92,92,0.3)' },
+  errorText: { color: c.danger, fontWeight: '600' },
+  skippedCard: { opacity: 0.6, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  skippedRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  skippedText: { color: c.muted, fontSize: 15, fontWeight: '700', textDecorationLine: 'line-through', flexShrink: 1 },
+  skippedTag: { color: c.faint, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  actionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  pillAccent: { backgroundColor: c.accentDim, borderColor: 'rgba(198,255,61,0.3)' },
+  pillWarn: { backgroundColor: c.warnDim, borderColor: 'rgba(255,181,71,0.3)' },
+  addCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(198,255,61,0.35)',
+    paddingVertical: 18,
+    marginBottom: 14,
+  },
+  addIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.accentDim, alignItems: 'center', justifyContent: 'center' },
+  addText: { color: c.accent, fontSize: 15, fontWeight: '800' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 28 },
+  footerInner: { paddingHorizontal: 16, paddingBottom: 16, width: '100%', maxWidth: 720, alignSelf: 'center', gap: 10 },
+  warningBox: { backgroundColor: '#2a2110', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: 'rgba(255,181,71,0.35)' },
+  warningText: { color: '#ffd9a0', marginBottom: 10, lineHeight: 19 },
+  warningActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
 });

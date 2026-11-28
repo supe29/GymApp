@@ -89,6 +89,7 @@ Phase 7 ────────────────────────
 Phases 2,4,5,6,7,9,10 ─▶ Phase 11 (Dashboard/Onboarding Assembly)
 Phase 11 ─▶ Phase 12 (Privacy/Security/Safety Hardening)
 Phase 12 ─▶ Phase 13 (Cross-Platform QA & Release Prep)
+Phases 8,10,11 ─▶ Phase 14 (Campaign — Kingdom Reborn)
 ```
 
 ---
@@ -525,6 +526,47 @@ Phase 11 and Phase 12 complete.
 
 ---
 
+## Phase 14 — Campaign (Kingdom Reborn)
+
+### Goal
+Add the optional, solo **Campaign** game layer themed as *Kingdom Reborn* (design: `kingdom_reborn_design/Kingdom_Reborn_Game_Design.md`): real planned workouts and rest earn capped resources that restore four realms, level a hero, unlock companions and open the Stone Guardian boss battle. (FR-10.1–10.10, DR-7, UX-10, SR-7, AC-23–AC-27.) OQ-15 and OQ-16 are resolved (see `/docs/decisions/OQ-15-16-campaign.md`); chapters 2–4 wait on OQ-17.
+
+### Files to create/modify
+- `/packages/core/src/campaign/` — all Campaign numbers (AI-1), each with tests:
+  - `realms.ts` — realms, buildings and stages, muscle → realm mapping (FR-10.9)
+  - `resourceRules.ts` — awards per session, rest day, food day and PR, with caps (FR-10.1, FR-10.2, SR-7)
+  - `upgradeCosts.ts` — rising stage costs scaled by the user's plan (FR-10.3, AC-27)
+  - `ledger.ts` — balances and stages from ledger entries; reversals for deleted logs (DR-7, AC-24)
+  - `quests.ts`, `chapters.ts` — daily/weekly quests from the week schedule; Chapter 1 goal (FR-10.4)
+  - `hero.ts`, `companions.ts`, `battle.ts` — hero XP and stats, companion unlocks, seeded turn-based boss battle (FR-10.6–10.8)
+- `/supabase/migrations/0013_campaign.sql` — `campaign_state`, append-only `campaign_ledger` (unique keys: award once, reverse once, buy a stage once), `campaign_spend()` RPC (order and balance checked atomically), RLS
+- `/packages/api-client/src/campaign.ts` — typed state, ledger and spend access; `foodLog.ts` gains `getFoodLogEntriesInRange`
+- `/apps/app/features/campaign/` — `CampaignNavigator` (Campaign tab), `CampaignIntroScreen` (opt-in, hero), `KingdomScreen` (resources, quests, chapter goal, realms), `BuildingDetailScreen`, `HeroScreen` (companions, Hall of Records), `BossArenaScreen`, `CampaignRewardCard` (session summary), `CampaignToggle` (Profile), `campaignData.ts` (loading, ledger sync, session awards)
+- `/apps/app/navigation/MainTabs.tsx`, `workout-session/SessionScreen.tsx`, `FreeformSessionScreen.tsx`, `SessionSummary.tsx`, `profile/EditProfileScreen.tsx` — Campaign tab, reward card slot, Profile switch slot
+
+### Implementation
+All numbers live in `packages/core/src/campaign/` and reuse existing logic: weighted sets from `progress/muscleCoverage.ts`, PRs from `progress/prCalculator.ts`, the week schedule from `planning/weekSchedule.ts` (via the app's `loadWeekSchedule`), food-day totals from `nutrition/dailyTotals.ts` and the SR-1 floor from `nutrition/safetyLimits.ts`. Awards count only prescribed sets, capped per exercise; one planned-session award per day and per planned session per week; an upcoming session done early on a rest day earns nothing, while a catch-up of a missed session counts (FR-2.6). Rest-day and food-day Focus is only paid for finished days, so a rest day can't be claimed and then trained on. The ledger is append-only (DR-7): when the Campaign tab loads it reverses awards whose session or PR was deleted; stages never go down. Session awards are written after the session is saved and shown on the summary (FR-10.5); this is best-effort and never blocks the summary. Spends go through `campaign_spend()`; the cost comes from core and the database checks stage order and balance. Battle strength comes only from hero level, buildings and companion (FR-10.8). Story text is fixed text.
+
+**Visual polish (2026-11-28).** The Campaign screens are animated 2D: living paintings (slow pan, per-realm particles, parallax), springy buttons and cards, meters and numbers that roll, glowing "ready" states, boss hit/shake/flash effects with damage numbers, and celebrations on restore, level-up and victory.
+- **Libraries:** `react-native-reanimated` 4 (+ `react-native-worklets`), `expo-linear-gradient`, `expo-haptics`, and `@expo-google-fonts/cinzel` for titles (OFL, `/docs/licensing/campaign-font-license.md`). Glass panels are translucent backgrounds, with no blur library. Skia was left out to avoid the CanvasKit wasm download on web.
+- **Code:** the shared effects are in `apps/app/features/campaign/fx/`. Battle effects come from `fx/battleFx.ts`, which compares two `BattleState`s, so the visuals never change or delay game state.
+- **Reduced motion (NFR-5):** loops, shakes and bursts turn off, and every screen stays fully usable.
+- **Feedback:** haptics only, no sound.
+- **Constraint:** no Campaign number or rule changed (AI-1, SR-7).
+
+### Tests
+- Unit (core): caps, nothing beyond the plan, rest-day Focus only for finished days with nothing logged, food days never below the SR-1 floor, freeform earns only PR Relics, reversals, cost curve, 2/3/4/6-day plans all finish Chapter 1 in one block (AC-27), deterministic battle that every class wins with sensible play and loses by only attacking.
+- DB (`supabase/tests/adversarial.test.mjs`): cross-user RLS on both tables, award-once and reverse-once keys, append-only ledger, `campaign_spend()` order/balance/auth checks, account deletion cascade.
+- App: data loading and sync, session awards (incl. rest-day refusal), every Campaign screen, summary card slot, Campaign tab hidden after opting out (AC-25).
+
+### Acceptance criteria
+AC-23–AC-27 pass on web, iOS and Android. SR-7 cases are covered by unit tests. Turning the Campaign off leaves the core loop unchanged.
+
+### Dependencies
+Phase 8 (progression suggestions), Phase 10 (coverage, PRs, summary facts), Phase 11 (summary screen, profile, week schedule). OQ-15/OQ-16 resolved.
+
+---
+
 ## Cross-Cutting Risks
 
 - **R-1 (3D asset dependency)**: The muscle-model mesh is a licensed or commissioned external asset; delivery delay or licensing issues directly block Phase 4 and everything downstream of it (plan browsing, exercise detail views). Mitigated by Phase 0.5's go/no-go gate, which surfaces licensing problems before Phase 4 implementation starts rather than mid-build.
@@ -535,6 +577,7 @@ Phase 11 and Phase 12 complete.
 - **R-6 (Safety-rule correctness)**: SR-1/SR-2/SR-3/SR-4/SR-6 are safety-critical and rule-based; an error in the rule implementation (not just a missing feature) could produce unsafe output — Phase 12's adversarial integration testing exists specifically to catch this class of bug before release, building on the unit-level coverage established when each rule was first implemented (Phase 5 for SR-3/SR-6, Phase 6 for SR-1/SR-2, Phase 8 for SR-4).
 - **R-7 (3D cross-platform behavioral parity)**: `@react-three/fiber` (web) and `expo-gl` (native) are two independent rendering pipelines behind one shared component (ADR-3). Without the explicit interaction contract and parity test suite added to Phase 4, hit-testing, camera behavior, and selection precision could silently drift between platforms — passing isolated tests on each platform while failing NFR-1/FR-4.4's equivalence requirement in practice. Phase 4's parity report is the control for this risk; if it fails, ADR-3's static-fallback contingency applies.
 - **R-8 (Browser barcode-scanning reliability)**: Browser camera/barcode APIs are materially less consistent across browsers/devices than native camera APIs, risking a degraded or broken food-logging path on web specifically (violating NFR-1's equivalent-behavior requirement and UX-7's low-friction goal). Mitigated by Phase 9's explicit native/browser split, documented limitations, and mandatory manual-entry fallback so web users are never blocked, even though their scanning experience may be less reliable than native's.
+- **R-9 (Game rewards encouraging unsafe training)**: A game that pays more for more work would push users past their plan, against SR-2/SR-4. Mitigated by SR-7 and FR-10.2: awards are capped at the day's planned work, rest days earn Focus, missed days never remove progress, and the boss is beaten in the game, not by training. Phase 14's unit tests, the database's award-once keys and AC-23 are the control.
 
 ## Assumptions Carried Into This Plan
 
@@ -563,6 +606,9 @@ Carried from `spec.md`, mapped to where they must be resolved before that phase 
 | ~~OQ-12: Precise allow-list of fields permitted in external barcode/food lookup payloads, and the retention period for any lookup logging~~ — **Explicitly deferred in Phase 13** until a real external source is integrated, see `/docs/decisions/OQ-12-external-lookup-allowlist.md` | Phase 9 |
 | ~~OQ-13: Go/no-go outcome for each external asset's licensing review (3D mesh, exercise dataset, each food/barcode source)~~ — **Resolved**: exercise dataset and 3D mesh signed off (GO), food/barcode dataset explicitly deferred with user sign-off (2026-10-28) to implement against placeholder data; since 2026-10-31 generic foods use USDA FoodData Central (licensing review recorded, owner sign-off pending) while barcode data remains unreviewed — see `/docs/licensing/go-no-go-checklist.md` | Phase 0.5 — blocks start of Phase 3, Phase 4, and Phase 9 respectively |
 | ~~OQ-14: When a profile edit's regeneration prompt is declined, whether the user can later manually revert to a superseded `plan_version`/`target_version`, or only ever move forward to a new version~~ — **Resolved in Phase 13**: forward-only, no revert, see `/docs/decisions/OQ-14-plan-version-revert.md` | Phase 5 / Phase 6 |
+| ~~OQ-15: Game theme and story (city, hero, colony, etc.)~~ — **Resolved 2026-11-14**: Kingdom Reborn, shipped as the Campaign, see `/docs/decisions/OQ-15-16-campaign.md` | Phase 14 |
+| ~~OQ-16: Whether gamification ships in V1 or after; if approved, `intent.md` must be updated~~ — **Resolved 2026-11-14**: approved for V1 as opt-in; `intent.md` updated, see `/docs/decisions/OQ-15-16-campaign.md` | Before Phase 14 starts |
+| OQ-17: Campaign chapters 2–4 content, bosses and world map | Phase 14 follow-up (V1 shows them locked) |
 
 None of these block starting Phase 0–1 (infrastructure work), but each must be explicitly resolved (or knowingly deferred with sign-off) before the phase listed above can be marked complete.
 
@@ -594,6 +640,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-9.2 (password reset) | Phase 2 | Test coverage added this revision. |
 | FR-9.3 | Phase 2 (stub), Phase 12 (complete) | |
 | FR-9.4 (no guest mode) | Phase 2 | Test coverage added this revision. |
+| FR-10.1–10.10 (Campaign) | Phase 14 | OQ-15/OQ-16 resolved. |
 
 ### Non-Functional Requirements (NFR)
 
@@ -617,6 +664,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | DR-4 | Phase 12 | |
 | DR-5 (versioning) | Phase 1 (schema), Phase 5 & Phase 6 (generation-layer versioning) | Previously unowned; owned this revision. |
 | DR-6 (weekdays, missed-session choices) | Phase 1 (schema: migration 0011, RLS), Phase 12 (re-audit) | Covered by the cross-user RLS tests in `supabase/tests/adversarial.test.mjs`. |
+| DR-7 (append-only Campaign ledger) | Phase 14 (migration 0013, RLS, `packages/core/src/campaign/ledger.ts`) | |
 
 ### UX Requirements
 
@@ -631,6 +679,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | UX-7 | Phase 9 | |
 | UX-8 (unit consistency) | Phase 6 (`packages/core/src/units/`), consumed by Phase 9, Phase 10 | Previously implemented ad hoc per screen; consolidated into one shared utility this revision. |
 | UX-9 | Phase 11 | |
+| UX-10 (optional Campaign) | Phase 14 | |
 
 ### Privacy & Security Requirements (PR)
 
@@ -653,6 +702,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | SR-4 | Phase 8 | |
 | SR-5 | Phase 2 (implementation), Phase 12 (re-verify) | |
 | SR-6 | Phase 5 | |
+| SR-7 (no unsafe Campaign rewards) | Phase 14 | See R-9. |
 
 ### AI Behavior Requirements (AI)
 
@@ -677,6 +727,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | AC-18, AC-19 | Phase 5 (day planner, generator), Phase 11 (Plan screen editor) |
 | AC-21, AC-22 | Phase 5 (month schedule logic), Phase 11 (Plan screen week/month views) |
 | AC-20 | Phase 10 (coverage logic), Phase 11 (Body progress screen) |
+| AC-23–AC-27 | Phase 14 |
 
 ## Previously Unowned Requirements (Now Addressed in This Revision)
 
@@ -693,7 +744,7 @@ Additionally strengthened (previously owned but under-specified, tightened durin
 
 ## Remaining Unresolved Questions
 
-All open items are tracked in the **Unresolved Questions Blocking Specific Phases** table above (OQ-1 through OQ-14) and require sign-off no later than the phase listed. Of these, the following are genuinely new decisions this revision introduced rather than gaps it closed, and should get explicit attention early since they gate other work:
+All open items are tracked in the **Unresolved Questions Blocking Specific Phases** table above (OQ-1 through OQ-17) and require sign-off no later than the phase listed. Of these, the following are genuinely new decisions this revision introduced rather than gaps it closed, and should get explicit attention early since they gate other work:
 
 - **OQ-13** (licensing go/no-go outcomes) gates the start of Phase 3, Phase 4, and Phase 9 — this is now a hard dependency, not a soft assumption, so a negative outcome on any asset has immediate schedule impact and should be resourced early.
 - **OQ-10** (3D parity numeric tolerance) needs a concrete threshold before Phase 4's parity suite can assert pass/fail rather than just report a delta.

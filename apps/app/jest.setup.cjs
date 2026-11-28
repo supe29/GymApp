@@ -17,3 +17,21 @@ jest.mock('three-model', () => {
     }),
   };
 });
+
+// Reanimated 4 / worklets need a native runtime; jest gets their official mocks
+// (animations jump to their end values, layout animations are inert).
+jest.mock('react-native-worklets', () => require('react-native-worklets/lib/module/mock'));
+// The mock lacks useReducedMotion; tests can flip it with mockReturnValue(true).
+jest.mock('react-native-reanimated', () => {
+  const mock = require('react-native-reanimated/mock');
+  return { ...mock, useReducedMotion: jest.fn(() => false) };
+});
+
+// Haptics are a native-only nicety; tests can assert on the calls.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy', Soft: 'soft', Rigid: 'rigid' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));

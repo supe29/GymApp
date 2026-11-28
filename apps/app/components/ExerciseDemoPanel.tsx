@@ -10,6 +10,10 @@ export interface ExerciseDemoPanelProps {
   /** Muscle-group keys to light up on the figure; null shows the figure without highlights. */
   muscles?: { primary: readonly string[]; secondary: readonly string[] } | null;
   testID?: string;
+  /** 'dark' matches the workout session (dark panel, glass play/pause pill). */
+  variant?: 'light' | 'dark';
+  /** Figure height in px. */
+  height?: number;
 }
 
 /** How far outside the viewport a figure starts (and keeps) running, so it is ready as it scrolls in. */
@@ -51,20 +55,27 @@ function useNearViewport(): [RefObject<View | null>, boolean] {
  * The licence credit is not repeated per panel: the screen shows
  * DemoModelCredit once.
  */
-export default function ExerciseDemoPanel({ exerciseName, muscles = null, testID = 'exercise-demo' }: ExerciseDemoPanelProps) {
+export default function ExerciseDemoPanel({
+  exerciseName,
+  muscles = null,
+  testID = 'exercise-demo',
+  variant = 'light',
+  height = 260,
+}: ExerciseDemoPanelProps) {
+  const dark = variant === 'dark';
   const [paused, setPaused] = useState(false);
   const [containerRef, nearViewport] = useNearViewport();
   const demo = demoForExercise(exerciseName);
 
   return (
-    <View ref={containerRef} testID={testID} style={styles.container}>
-      <View style={styles.figure}>
+    <View ref={containerRef} testID={testID} style={[styles.container, dark && styles.containerDark]}>
+      <View style={[styles.figure, { height }]}>
         {nearViewport ? (
           <ThreeErrorBoundary
             label="ExerciseDemoPanel"
             fallback={(error) => (
               <View testID={`${testID}-unavailable`}>
-                <Text style={styles.placeholderText}>The 3D demo couldn&apos;t start on this device.</Text>
+                <Text style={[styles.placeholderText, dark && styles.placeholderDark]}>The 3D demo couldn&apos;t start on this device.</Text>
                 {/* Development builds only: the underlying reason, for diagnosis. */}
                 {__DEV__ ? (
                   <Text testID={`${testID}-unavailable-reason`} style={styles.errorDetail} selectable>
@@ -77,25 +88,25 @@ export default function ExerciseDemoPanel({ exerciseName, muscles = null, testID
             <DemoFigure clip={demo?.clip ?? null} muscles={muscles} paused={paused} />
           </ThreeErrorBoundary>
         ) : (
-          <Text testID={`${testID}-placeholder`} style={styles.placeholderText}>
+          <Text testID={`${testID}-placeholder`} style={[styles.placeholderText, dark && styles.placeholderDark]}>
             Loading demo…
           </Text>
         )}
         {demo ? (
           <Pressable
             testID={`${testID}-pause`}
-            style={styles.pauseButton}
+            style={[styles.pauseButton, dark && styles.pauseButtonDark]}
             onPress={() => setPaused((value) => !value)}
             accessibilityRole="button"
             accessibilityLabel={paused ? `Play ${exerciseName} demo` : `Pause ${exerciseName} demo`}
           >
-            <Text style={styles.pauseText}>{paused ? 'Play' : 'Pause'}</Text>
+            <Text style={[styles.pauseText, dark && styles.pauseTextDark]}>{paused ? 'Play' : 'Pause'}</Text>
           </Pressable>
         ) : null}
       </View>
       {/* Only a note that says something about this exercise: where the clip differs from it, or that it has none. */}
       {!demo || demo.note ? (
-        <Text testID={`${testID}-note`} style={styles.note}>
+        <Text testID={`${testID}-note`} style={[styles.note, dark && styles.noteDark]}>
           {demo ? demo.note : NO_DEMO_NOTE}
         </Text>
       ) : null}
@@ -110,9 +121,9 @@ const NO_DEMO_NOTE = 'No movement demo for this exercise yet. Worked muscles are
  * It must be visible wherever the figure is shown, so a screen that renders
  * any ExerciseDemoPanel also renders this once, rather than under every demo.
  */
-export function DemoModelCredit({ testID = 'demo-model-credit' }: { testID?: string }) {
+export function DemoModelCredit({ testID = 'demo-model-credit', variant = 'light' }: { testID?: string; variant?: 'light' | 'dark' }) {
   return (
-    <Text testID={testID} style={styles.credit}>
+    <Text testID={testID} style={[styles.credit, variant === 'dark' && styles.creditDark]}>
       {DEMO_MODEL_CREDIT}
     </Text>
   );
@@ -134,5 +145,17 @@ const styles = StyleSheet.create({
   },
   pauseText: { color: '#fff', fontWeight: '600', fontSize: 12 },
   note: { fontSize: 12, color: '#444', textAlign: 'center', paddingHorizontal: 8, paddingVertical: 6 },
+  containerDark: { backgroundColor: '#161a20', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)' },
+  placeholderDark: { color: '#8b93a1' },
+  pauseButtonDark: {
+    backgroundColor: 'rgba(11,13,16,0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 999,
+    paddingHorizontal: 14,
+  },
+  pauseTextDark: { color: '#f5f7fa' },
+  noteDark: { color: '#8b93a1' },
   credit: { fontSize: 10, color: '#888', textAlign: 'center', paddingHorizontal: 8, paddingVertical: 12 },
+  creditDark: { color: '#5b6270' },
 });

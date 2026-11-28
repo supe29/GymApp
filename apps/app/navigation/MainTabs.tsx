@@ -1,11 +1,13 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { GymSupabaseClient } from 'api-client';
-import { useCallback, useRef, useState } from 'react';
+import { getCampaignState, type GymSupabaseClient } from 'api-client';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import TabIcon, { type TabIconName } from '../components/TabIcon';
+import CampaignNavigator from '../features/campaign/CampaignNavigator';
+import CampaignToggle from '../features/campaign/CampaignToggle';
 import DashboardScreen from '../features/dashboard/DashboardScreen';
 import WorkoutHistoryScreen from '../features/history/WorkoutHistoryScreen';
 import MuscleExplorerScreen from '../features/muscle-explorer/MuscleExplorerScreen';
@@ -224,7 +226,7 @@ const Tabs = createBottomTabNavigator();
 
 /**
  * UX-3/FR-8.3: the signed-in, onboarded app's primary navigation — 5
- * bottom tabs. Dashboard is the only tab with a deep stack (it's the
+ * bottom tabs, plus the optional Campaign tab (FR-10, hidden once turned off). Dashboard is the only tab with a deep stack (it's the
  * action hub); Plan and Profile are single screens since neither has a
  * built-in "push further" affordance; Nutrition and Progress each get one
  * header-button-triggered secondary screen rather than modifying
@@ -235,10 +237,27 @@ const TAB_ICONS: Record<string, TabIconName> = {
   Plan: 'plan',
   Nutrition: 'nutrition',
   Progress: 'progress',
+  Campaign: 'campaign',
   Profile: 'profile',
 };
 
 export default function MainTabs({ client = getSupabaseClient(), userId }: MainTabsProps) {
+  // UX-10/AC-25: the Campaign tab shows until the user explicitly turns the
+  // Campaign off in Profile (so it can be discovered), then hides.
+  const [campaignHidden, setCampaignHidden] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => getCampaignState(client, userId))
+      .then((res) => {
+        if (!cancelled && res?.data) setCampaignHidden(!res.data.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, userId]);
+
   return (
     <Tabs.Navigator
       screenOptions={({ route }) => ({
@@ -270,8 +289,30 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
       </Tabs.Screen>
       <Tabs.Screen name="Nutrition">{() => <NutritionStackNavigator client={client} userId={userId} />}</Tabs.Screen>
       <Tabs.Screen name="Progress">{() => <ProgressStackNavigator client={client} userId={userId} />}</Tabs.Screen>
+      {campaignHidden ? null : (
+        <Tabs.Screen name="Campaign">
+          {({ navigation }) => (
+            <CampaignNavigator
+              client={client}
+              userId={userId}
+              onEnabledChange={(enabled) => setCampaignHidden(!enabled)}
+              onStartSession={(plannedSessionId) =>
+                navigation.navigate('Dashboard', { screen: 'Session', params: { plannedSessionId } })
+              }
+            />
+          )}
+        </Tabs.Screen>
+      )}
       <Tabs.Screen name="Profile" options={{ headerShown: true }}>
-        {() => <EditProfileScreen client={client} userId={userId} />}
+        {() => (
+          <EditProfileScreen
+            client={client}
+            userId={userId}
+            extraSettings={
+              <CampaignToggle client={client} userId={userId} onChange={(enabled) => setCampaignHidden(!enabled)} />
+            }
+          />
+        )}
       </Tabs.Screen>
     </Tabs.Navigator>
   );

@@ -104,7 +104,32 @@ export async function getFoodLogEntriesForDate(
   if (entriesRes.error) {
     return { data: null, error: entriesRes.error.message };
   }
-  const entries = entriesRes.data ?? [];
+  return joinFoodItems(client, entriesRes.data ?? []);
+}
+
+/** FR-10.1: entries for an inclusive range of days (for Campaign food-day Focus), same join as above. */
+export async function getFoodLogEntriesInRange(
+  client: GymSupabaseClient,
+  userId: string,
+  fromDate: string,
+  toDate: string,
+): Promise<ApiResult<FoodLogEntryForDiary[]>> {
+  const entriesRes = await client
+    .from('food_log_entries')
+    .select('*')
+    .eq('user_id', userId)
+    .gte('log_date', fromDate)
+    .lte('log_date', toDate);
+  if (entriesRes.error) {
+    return { data: null, error: entriesRes.error.message };
+  }
+  return joinFoodItems(client, entriesRes.data ?? []);
+}
+
+async function joinFoodItems(
+  client: GymSupabaseClient,
+  entries: FoodLogEntryRow[],
+): Promise<ApiResult<FoodLogEntryForDiary[]>> {
   if (entries.length === 0) {
     return { data: [], error: null };
   }

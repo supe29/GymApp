@@ -43,6 +43,8 @@ jest.mock('api-client', () => ({
   getMuscleKeysForExercises: jest.fn(),
   listMuscleGroups: jest.fn(),
   getPlannedSessionById: jest.fn(),
+  getCampaignState: jest.fn(),
+  setCampaignEnabled: jest.fn(),
 }));
 
 const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>;
@@ -76,6 +78,7 @@ beforeEach(() => {
   mockedApiClient.getWorkoutSessionsForDay.mockResolvedValue({ data: [], error: null });
   mockedApiClient.getMuscleKeysForExercises.mockResolvedValue({ data: new Map(), error: null });
   mockedApiClient.listMuscleGroups.mockResolvedValue({ data: [], error: null });
+  mockedApiClient.getCampaignState.mockResolvedValue({ data: null, error: null });
 });
 
 function renderMainTabs() {
@@ -161,5 +164,46 @@ describe('MainTabs (UX-3/FR-8.3)', () => {
 
     fireEvent.press(getByText('Dashboard'));
     await waitFor(() => expect(mockedApiClient.getCurrentPlan.mock.calls.length).toBe(dashboardLoads + 1));
+  });
+});
+
+describe('MainTabs: Campaign (FR-10/UX-10/AC-25)', () => {
+  const campaignState = {
+    enabled: true,
+    heroName: 'Aria',
+    heroClass: 'knight' as const,
+    companion: null,
+    startedAt: '2026-11-01T00:00:00Z',
+    bossDefeatedAt: null,
+  };
+
+  test('the Campaign tab is there before the user opts in', async () => {
+    const { getByText, getByTestId } = renderMainTabs();
+    await waitFor(() => expect(getByTestId('dashboard-screen')).toBeTruthy());
+    fireEvent.press(getByText('Campaign'));
+    await waitFor(() => expect(getByTestId('campaign-intro')).toBeTruthy());
+  });
+
+  test('turning the Campaign off hides the tab; the rest of the app is unchanged', async () => {
+    mockedApiClient.getCampaignState.mockResolvedValue({ data: campaignState, error: null });
+    mockedApiClient.setCampaignEnabled.mockResolvedValue({ data: { ...campaignState, enabled: false }, error: null });
+    const { getByText, getByTestId, queryByText } = renderMainTabs();
+    await waitFor(() => expect(getByTestId('dashboard-screen')).toBeTruthy());
+    expect(getByText('Campaign')).toBeTruthy();
+
+    fireEvent.press(getByText('Profile'));
+    await waitFor(() => expect(getByTestId('campaign-toggle-switch')).toBeTruthy());
+    fireEvent(getByTestId('campaign-toggle-switch'), 'valueChange', false);
+
+    await waitFor(() => expect(queryByText('Campaign')).toBeNull());
+    expect(mockedApiClient.setCampaignEnabled).toHaveBeenCalledWith(fakeClient, 'user-1', false);
+    expect(getByText('Dashboard')).toBeTruthy();
+  });
+
+  test('a user who turned it off earlier has no Campaign tab', async () => {
+    mockedApiClient.getCampaignState.mockResolvedValue({ data: { ...campaignState, enabled: false }, error: null });
+    const { getByTestId, queryByText } = renderMainTabs();
+    await waitFor(() => expect(getByTestId('dashboard-screen')).toBeTruthy());
+    await waitFor(() => expect(queryByText('Campaign')).toBeNull());
   });
 });

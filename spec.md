@@ -70,6 +70,24 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - FR-9.3: A user must be able to delete their account, which deletes their personal data (see Privacy Requirements, PR-4).
 - FR-9.4: No guest/anonymous mode is provided; all app functionality requires a signed-in account.
 
+### 1.10 Campaign (Kingdom Reborn)
+An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reborn* (design: `kingdom_reborn_design/Kingdom_Reborn_Game_Design.md`; decision: `/docs/decisions/OQ-15-16-campaign.md`). A corruption has shattered the kingdom's Heart Crystal; the user is its Guardian. Real planned workouts and planned rest earn capped resources that restore four realms, level a hero, unlock companions and open a turn-based boss fight. The game celebrates the plan the user already has: it never asks for extra training. There are no social features, leaderboards, notifications or purchases (intent.md Out of Scope).
+- FR-10.1: The system must award Campaign resources only from logged facts, using deterministic rules (AI-1):
+  - **Energy**: for each completed plan-attached session, scaled by the share of the prescription completed (the same weighted sets as FR-8.5), not by raw volume or weight lifted.
+  - **Muscle Stones**: one type per **realm** (FR-10.9), earned from the weighted sets (FR-8.5 weighting) of that realm's muscles in planned work.
+  - **Focus**: for a scheduled rest day with no training logged, and for a day whose food log lands inside the nutrition targets.
+  - **Relics** (rare): for each new PR (FR-8.2) and each boss victory (FR-10.8).
+  - **Hero XP**: for each completed daily quest (planned session or planned rest day).
+- FR-10.2: Resources are limited. Each resource has a daily earning cap, and work beyond the day's plan (extra sets, extra sessions, training on a scheduled rest day) earns nothing more. Freeform sessions earn only Relics from PRs.
+- FR-10.3: The player spends resources to restore **buildings** in the four realms (three per realm). Each building moves through four stages — Ruined → Restored → Flourishing → Legendary — and each stage costs more than the last. Costs scale with the user's planned training days per week, so a smaller plan progresses at the same pace as a larger one. If no planned session is logged for a while the kingdom looks quiet and greets the user with "Welcome back, Guardian", but no stage, resource, hero level or companion is ever taken away. A session skipped, moved or merged through FR-2.6 counts as on plan.
+- FR-10.4: The story is told in **chapters**, each lasting one plan block (4 weeks). Each chapter has deterministic targets taken from the user's own plan: a daily quest (today's planned session or planned rest, FR-2.5), a weekly quest (planned sessions completed that week), and a chapter goal. Chapter 1, *The Fallen Kingdom*, asks for three quarters of the block's planned sessions, the Ember Forge restored, and one personal check (any new PR, an accepted progression suggestion from FR-6, or two full weeks on plan); meeting it opens the boss. Chapters 2–4 are shown as locked (OQ-17). Story text is fixed text in V1; if AI-written later, it follows AI-5 (game facts only, no added numbers, labelled, fixed-text fallback).
+- FR-10.5: The session summary (FR-8.4) must show the resources earned by that session and progress toward this week's quest. Spending resources happens on the Campaign screens, never during a workout.
+- FR-10.6: **Hero**. At first entry the user names a hero and picks a class — Knight, Mage or Ranger. Classes are play styles with equal power and equal access to content. The hero levels up from Hero XP. A **Hall of Records** lists the user's PRs (FR-8.2) with their context (exercise, reps, weight), never compared with other people.
+- FR-10.7: **Companions**. Emberling (Emberforge), Skywhisp (Skyreach) and Mossling (Titanhold/Everbloom) are unlocked by fixed building milestones, never by random drops and never by extra training. One companion can be taken into battle.
+- FR-10.8: **Boss battle**. When the chapter goal is met, the Stone Guardian can be fought: a short (about 30–90 s) turn-based battle with 3 hero abilities, an optional companion ability and shield phases. Battle strength comes only from hero level, restored buildings and companions — never from a workout done on the spot. Losing costs nothing and can be retried at once; winning grants a Relic and completes the chapter.
+- FR-10.9: **Realms**. Muscle groups (OQ-2 taxonomy) map to realms: **Emberforge** — chest, shoulders, triceps; **Skyreach** — lats, middle back, traps, biceps, forearms; **Titanhold** — quadriceps, hamstrings, glutes, calves, adductors, abductors, lower back. Abdominals and neck are credited to the realm with the most weighted sets in that session. **Everbloom** is fed by Focus (rest and food days), not by muscles.
+- FR-10.10: The Campaign is off until the user opts in on its first screen; opting in, naming the hero and choosing a class happen there, outside onboarding.
+
 ---
 
 ## 2. User Flows
@@ -143,6 +161,9 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - **Food Item**: a food/product with calorie and macro values per unit portion, sourced from an external dataset or user-created.
 - **Food Log Entry**: a Food Item, portion, meal slot, and day, linked to a user.
 - **Weight Entry**: a user's logged body weight at a point in time.
+- **Campaign State** (FR-10): whether the Campaign is on, the equipped companion and the boss result; building stages, chapter progress and resource balances are derived from the ledger.
+- **Resource Ledger Entry** (FR-10): one award, reversal or spend of a resource, linked to the session, rest day, food day, PR or battle that caused it.
+- **Hero** (FR-10.6): a user's hero name and class; level is derived from Hero XP in the ledger.
 
 ### 4.2 Data Provenance
 - DR-1: The exercise library is seeded from an external open dataset and re-tagged to the app's own muscle-group taxonomy; the app does not depend on that dataset being queried live at runtime.
@@ -153,6 +174,7 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - DR-4: Deleting an account must delete or irreversibly anonymize all personal data (profile, logs, weight entries) associated with it, excluding aggregate data that cannot be traced back to the user, if any is kept.
 - DR-5: Editing a profile field that feeds nutrition/workout generation must version or timestamp the resulting targets/plan so historical logs remain attributable to the plan that was active when they were logged.
 - DR-6: Chosen training weekdays are part of the user's profile and are cleared when the number of training days per week changes. Missed-session choices (skip, move to a date, merge into another session) are user-owned records tied to the plan version and week they were made in, and are removed with the account (DR-4).
+- DR-7: The resource ledger (FR-10) is append-only. Each award records the source log and the plan/target version active when it was logged (DR-5), so balances can be recomputed from logs alone. Editing or deleting a log reverses its awards with a new ledger entry rather than editing the old one. The same source (session, day, PR, battle) can be awarded each resource only once, enforced by a unique key. Game data is user-scoped (DR-3, RLS) and removed with the account (DR-4).
 
 ---
 
@@ -167,6 +189,7 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - UX-7: Food logging must minimize manual entry friction — barcode scan and search must be the primary paths, manual macro entry the fallback.
 - UX-8: All numeric health inputs/outputs (weight, calories, macros) must respect the user's chosen unit system consistently across the app.
 - UX-9: Empty states (no workouts logged yet, no weight entries yet, etc.) must guide the user to the first action rather than showing a blank screen.
+- UX-10: The Campaign (FR-10) must be optional: a user can turn it off in their profile, which hides it everywhere. It must never block or slow the core loop (profile → plan → log → track), and has no in-session mini-games — the boss battle is played on the Campaign screens, never inside a workout.
 
 ---
 
@@ -202,6 +225,7 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - SR-4: Progressive overload suggestions (FR-6) must use conservative increments and must never suggest an increase after a missed/failed set — only after the full prescription was met.
 - SR-5: The app must present a clear, visible disclaimer that it is a fitness/wellness tool, not a medical device, and that users with pre-existing health conditions or injuries should consult a qualified professional before starting a program. This disclaimer must be shown during onboarding, not buried in terms of service.
 - SR-6: The app must never recommend an exercise requiring equipment the user has not declared as available (reiterating FR-2.2 as a safety-relevant, not just convenience, requirement — using unfamiliar/unavailable equipment improvised is a real injury risk).
+- SR-7: The Campaign (FR-10) must never reward unsafe behaviour. It must not give more for work beyond the plan, training on scheduled rest days, or eating below the SR-1 floor, and the same session is never rewarded twice. No chapter goal or battle unlock may require a maximum lift or a PR attempt. Missing days must never cost progress already earned (FR-10.3).
 
 ---
 
@@ -253,6 +277,13 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
   - the 3D model labels each targeted muscle on the side facing the user with its percent (a tick once done), and each extra muscle with its set count, matching the list;
   - the same data is available in the list.
 
+**Campaign (FR-10)**
+- AC-23: Given a user has completed the day's planned session, when they log extra sets or a second session that day, or train on a scheduled rest day, then no further resources are awarded, and the session summary shows only the resources the planned work earned.
+- AC-24: Given a user's resource ledger, when balances are recomputed from their logs alone, then they match the stored balances; and when a logged session is deleted, its awards are reversed by a new ledger entry and no structure level drops below what the user had already built.
+- AC-25: Given a user has opted into the Campaign, when they turn it off in their profile, then the Campaign tab and the session-summary reward card disappear, and plan, logging, nutrition and progress behave exactly as for a user who never opted in.
+- AC-26: Given the Chapter 1 goal is met, when the user loses the Stone Guardian battle, then nothing is taken away and they can retry at once; when they win, then a Relic is awarded once and Chapter 2 is shown as next (locked until its content exists).
+- AC-27: Given two users who each complete every planned session, one on a 2-day plan and one on a 4-day plan, then both can meet the Chapter 1 goal and afford the Ember Forge restoration within the same 4-week block.
+
 ---
 
 ## 10. Assumptions
@@ -284,3 +315,8 @@ New, surfaced while writing this spec:
 - OQ-7: Whether custom user-created foods should ever be promoted into a shared/global food database (data quality vs. privacy tradeoff) is undecided.
 - ~~OQ-8: Extent of the "unsafe configuration" warning in SR-2 — what specific thresholds trigger it, and whether it blocks plan generation or only warns, is undecided.~~ **Resolved in Phase 6**: non-blocking (generation always proceeds; the SR-1 floor still clamps the number); warning triggers on `goal === 'fat_loss'` combined with `trainingDaysPerWeek >= 6`, or a pre-floor-clamp target more than 300 kcal below the applicable SR-1 floor. See `/docs/decisions/OQ-1-safe-calorie-floor.md` for full rationale.
 - ~~OQ-9: Data export (not just deletion) — whether users can export their own data (a common privacy-rights expectation) is not yet addressed.~~ **Explicitly deferred past V1 in Phase 13** (missed at Phase 12 sign-off, closed retroactively): no export feature ships; format/scope should be derived from PR-7's eventual compliance resolution rather than guessed at now. See `/docs/decisions/OQ-9-data-export.md`.
+
+Surfaced by the gamification proposal (FR-10):
+- ~~OQ-15: Game theme and story (e.g. rebuild a city, hero RPG, space colony). The mechanics in FR-10 do not depend on it; it decides names, art and chapter text.~~ **Resolved 2026-11-14**: the *Kingdom Reborn* fantasy RPG, shipped as the **Campaign**. See `/docs/decisions/OQ-15-16-campaign.md`.
+- ~~OQ-16: Whether gamification ships in V1 or after it. `intent.md` does not list it and asks for scope discipline on the core loop, so if approved, `intent.md` must be updated to include it.~~ **Resolved 2026-11-14**: approved for V1 as an opt-in layer; `intent.md` In Scope updated. See `/docs/decisions/OQ-15-16-campaign.md`.
+- OQ-17: Content for Campaign chapters 2–4 (Secrets of the Forest, Wrath of the Fire Titan, The Sky Citadel), their bosses, and the world map beyond Chapter 1. Deferred; V1 shows them as locked.

@@ -20,6 +20,10 @@ export interface NumberStepperProps {
   placeholder?: string;
   /** Prefix for `${testID}-dec`, `${testID}-value`, `${testID}-inc`. */
   testID: string;
+  /** 'dark' is the workout session's look: large round buttons on a dark card. */
+  variant?: 'light' | 'dark';
+  /** Called on each +/- press (e.g. a haptic tap). */
+  onStep?: () => void;
 }
 
 function roundToStepPrecision(n: number): number {
@@ -47,7 +51,10 @@ export default function NumberStepper({
   unit,
   placeholder = '0',
   testID,
+  variant = 'light',
+  onStep,
 }: NumberStepperProps) {
+  const dark = variant === 'dark';
   // Raw text while the field is being edited, so intermediate input like
   // "82." isn't reformatted mid-keystroke; null when not editing.
   const [draft, setDraft] = useState<string | null>(null);
@@ -59,6 +66,7 @@ export default function NumberStepper({
 
   function stepBy(delta: number) {
     setDraft(null);
+    onStep?.();
     onChange(clamp((value ?? (delta > 0 ? 0 : min)) + delta));
   }
 
@@ -78,17 +86,19 @@ export default function NumberStepper({
     <View style={styles.controls}>
       <Pressable
         testID={`${testID}-dec`}
-        style={styles.button}
+        style={({ pressed }) => [styles.button, dark && styles.buttonDark, dark && pressed && styles.buttonDarkPressed]}
         onPress={() => stepBy(-step)}
+        hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={`Decrease ${label}`}
       >
-        <Text style={styles.buttonText}>-</Text>
+        <Text style={[styles.buttonText, dark && styles.buttonTextDark]}>{dark ? '−' : '-'}</Text>
       </Pressable>
       <View style={styles.valueBox}>
         <TextInput
           testID={`${testID}-value`}
-          style={styles.input}
+          style={[styles.input, dark && styles.inputDark]}
+          placeholderTextColor={dark ? '#5b6270' : undefined}
           value={draft ?? (value == null ? '' : String(value))}
           placeholder={placeholder}
           onChangeText={handleChangeText}
@@ -98,16 +108,17 @@ export default function NumberStepper({
           selectTextOnFocus
           accessibilityLabel={capitalized}
         />
-        {unit ? <Text style={styles.unit}>{unit}</Text> : null}
+        {unit ? <Text style={[styles.unit, dark && styles.unitDark]}>{unit}</Text> : null}
       </View>
       <Pressable
         testID={`${testID}-inc`}
-        style={styles.button}
+        style={({ pressed }) => [styles.button, dark && styles.buttonDark, dark && pressed && styles.buttonDarkPressed]}
         onPress={() => stepBy(step)}
+        hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={`Increase ${label}`}
       >
-        <Text style={styles.buttonText}>+</Text>
+        <Text style={[styles.buttonText, dark && styles.buttonTextDark]}>+</Text>
       </Pressable>
     </View>
   );
@@ -137,4 +148,25 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   unit: { fontSize: 14, color: '#444' },
+  buttonDark: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 26,
+    width: 52,
+    height: 52,
+  },
+  buttonDarkPressed: { backgroundColor: 'rgba(198,255,61,0.22)', borderColor: '#c6ff3d' },
+  buttonTextDark: { color: '#f5f7fa', fontSize: 24, fontWeight: '600' },
+  inputDark: {
+    width: 84,
+    height: 52,
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#f5f7fa',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    fontVariant: ['tabular-nums'],
+  },
+  unitDark: { color: '#8b93a1' },
 });

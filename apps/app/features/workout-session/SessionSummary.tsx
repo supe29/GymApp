@@ -16,6 +16,8 @@ export interface SessionSummaryProps {
   prSection?: ReactNode;
   /** Progression suggestion cards (accept/decline), rendered under "Next session". */
   progressionSection?: ReactNode;
+  /** FR-10.5: the Campaign reward card, only when the Campaign is on. */
+  campaignSection?: ReactNode;
   onDone: () => void;
   testID?: string;
   doneTestID?: string;
@@ -51,6 +53,7 @@ export default function SessionSummary({
   unitPreference,
   prSection,
   progressionSection,
+  campaignSection,
   onDone,
   testID = 'session-suggestions-review',
   doneTestID = 'session-suggestions-done',
@@ -150,6 +153,12 @@ export default function SessionSummary({
       ) : null}
 
       {prSection ? <Section title="New personal records">{prSection}</Section> : null}
+
+      {campaignSection ? (
+        <Section title="Campaign" testID="session-summary-campaign">
+          {campaignSection}
+        </Section>
+      ) : null}
 
       <Section title="Why this helps your goal" testID="session-summary-goal">
         {ai.status === 'loading' ? (

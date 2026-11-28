@@ -26,7 +26,7 @@ import {
   type ProfileInput,
   validateProfileInput,
 } from 'core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getSupabaseClient } from '../../lib/supabaseClient';
@@ -42,6 +42,8 @@ export interface EditProfileScreenProps {
   onRegenerateRequested?: () => void;
   /** FR-9.3: called once the deletion request has been accepted by the backend. */
   onAccountDeleted?: () => void;
+  /** UX-10: extra settings shown above account deletion (the Campaign switch). */
+  extraSettings?: ReactNode;
 }
 
 function Chip({
@@ -81,6 +83,7 @@ export default function EditProfileScreen({
   onSaved,
   onRegenerateRequested,
   onAccountDeleted,
+  extraSettings,
 }: EditProfileScreenProps) {
   const [loaded, setLoaded] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -421,6 +424,8 @@ export default function EditProfileScreen({
       <Pressable testID="edit-profile-save" style={styles.button} onPress={handleSave} accessibilityRole="button">
         <Text style={styles.buttonText}>Save</Text>
       </Pressable>
+
+      {extraSettings}
 
       <Pressable
         testID="edit-profile-delete-account"

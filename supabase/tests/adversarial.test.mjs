@@ -60,7 +60,7 @@ after(async () => {
 // ---------------------------------------------------------------------
 
 describe('migration apply', () => {
-  test('all 12 migrations apply in order and produce the expected schema', async () => {
+  test('all 13 migrations apply in order and produce the expected schema', async () => {
     const { rows } = await asSuperuser(
       db,
       `select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
@@ -86,6 +86,8 @@ describe('migration apply', () => {
       'weight_entries',
       'personal_records',
       'schedule_adjustments',
+      'campaign_state',
+      'campaign_ledger',
     ]) {
       assert.ok(tables.includes(expected), `expected table ${expected} to exist`);
     }
@@ -103,7 +105,7 @@ describe('migration apply', () => {
       second.db,
       `select count(*)::int as n from information_schema.tables where table_schema = 'public'`,
     );
-    assert.equal(second.applied.length, 12);
+    assert.equal(second.applied.length, 13);
     assert.ok(rows[0].n >= 18);
     await second.db.close();
   });
@@ -457,6 +459,38 @@ const specs = [
     select: (id) => ({ sql: 'select 1 from public.schedule_adjustments where id = $1', params: [id] }),
     update: null,
     delete: (id) => ({ sql: 'delete from public.schedule_adjustments where id = $1', params: [id] }),
+  },
+  {
+    name: 'campaign_state',
+    seed: async () => {
+      await asUser(
+        db,
+        userA,
+        `insert into public.campaign_state (user_id, hero_name, hero_class) values ($1, 'Aria', 'knight')
+         on conflict (user_id) do nothing`,
+        [userA],
+      );
+      return userA;
+    },
+    select: (id) => ({ sql: 'select 1 from public.campaign_state where user_id = $1', params: [id] }),
+    update: (id) => ({ sql: "update public.campaign_state set hero_name = 'Mallory' where user_id = $1", params: [id] }),
+    delete: (id) => ({ sql: 'delete from public.campaign_state where user_id = $1', params: [id] }),
+  },
+  {
+    name: 'campaign_ledger',
+    seed: async () => {
+      const { rows } = await asUser(
+        db,
+        userA,
+        `insert into public.campaign_ledger (user_id, kind, resource, amount, source_type, source_ref, award_date)
+         values ($1, 'award', 'energy', 30, 'session', gen_random_uuid()::text, current_date) returning id`,
+        [userA],
+      );
+      return rows[0].id;
+    },
+    select: (id) => ({ sql: 'select 1 from public.campaign_ledger where id = $1', params: [id] }),
+    update: (id) => ({ sql: 'update public.campaign_ledger set amount = 999 where id = $1', params: [id] }),
+    delete: (id) => ({ sql: 'delete from public.campaign_ledger where id = $1', params: [id] }),
   },
 ];
 
@@ -1127,6 +1161,119 @@ describe('DR-5: plan/target versioning', () => {
 });
 
 // ---------------------------------------------------------------------
+// FR-10 / DR-7 / SR-7: Campaign ledger guardrails and campaign_spend()
+// ---------------------------------------------------------------------
+
+describe('FR-10/DR-7/SR-7: campaign ledger', () => {
+  async function optedInUser(daysPerWeek = 4) {
+    const user = await seedUser(db, { trainingDaysPerWeek: daysPerWeek });
+    await asUser(db, user, `insert into public.campaign_state (user_id, hero_name, hero_class) values ($1, 'Aria', 'ranger')`, [user]);
+    return user;
+  }
+  async function award(user, resource, amount, sourceRef, sourceType = 'session') {
+    return asUser(
+      db,
+      user,
+      `insert into public.campaign_ledger (user_id, kind, resource, amount, source_type, source_ref, award_date)
+       values ($1, 'award', $2, $3, $4, $5, current_date)`,
+      [user, resource, amount, sourceType, sourceRef],
+    );
+  }
+  async function balance(user, resource) {
+    const { rows } = await asUser(
+      db,
+      user,
+      'select coalesce(sum(amount), 0)::int as n from public.campaign_ledger where user_id = $1 and resource = $2',
+      [user, resource],
+    );
+    return rows[0].n;
+  }
+
+  test('the same source cannot be awarded the same resource twice', async () => {
+    const user = await optedInUser();
+    await award(user, 'energy', 30, 'ws-dup');
+    await assert.rejects(award(user, 'energy', 30, 'ws-dup'));
+    await assert.doesNotReject(award(user, 'hero_xp', 20, 'ws-dup'));
+  });
+
+  test('awards must be positive; clients cannot insert spends directly', async () => {
+    const user = await optedInUser();
+    await assert.rejects(award(user, 'energy', -5, 'ws-neg'));
+    await assert.rejects(
+      asUser(
+        db,
+        user,
+        `insert into public.campaign_ledger (user_id, kind, resource, amount, source_type, source_ref, award_date, building_key, target_stage)
+         values ($1, 'spend', 'energy', -1, 'building', 'ember_forge', current_date, 'ember_forge', 1)`,
+        [user],
+      ),
+    );
+  });
+
+  test('the ledger is append-only for its owner', async () => {
+    const user = await optedInUser();
+    await award(user, 'energy', 30, 'ws-own');
+    const upd = await asUser(db, user, 'update public.campaign_ledger set amount = 999 where user_id = $1', [user]).catch(() => null);
+    assert.ok(upd === null || upd.affectedRows === 0);
+    const del = await asUser(db, user, 'delete from public.campaign_ledger where user_id = $1', [user]).catch(() => null);
+    assert.ok(del === null || del.affectedRows === 0);
+    assert.equal(await balance(user, 'energy'), 30);
+  });
+
+  test('campaign_spend buys stages in order and never overspends', async () => {
+    const user = await optedInUser();
+    await award(user, 'energy', 30, 'ws-s1');
+    await award(user, 'stone_emberforge', 12, 'ws-s1');
+    const spend = (stage, costs) =>
+      asUser(db, user, 'select public.campaign_spend($1, $2, $3::jsonb)', ['ember_forge', stage, JSON.stringify(costs)]);
+
+    await assert.rejects(spend(1, { energy: 40, stone_emberforge: 12 }), /not enough energy/);
+    await award(user, 'energy', 30, 'ws-s2');
+    await assert.rejects(spend(2, { energy: 10 }), /in order/);
+    await assert.doesNotReject(spend(1, { energy: 40, stone_emberforge: 12 }));
+    assert.equal(await balance(user, 'energy'), 20);
+    assert.equal(await balance(user, 'stone_emberforge'), 0);
+    await assert.rejects(spend(1, { energy: 1 }), /in order/);
+    await assert.rejects(spend(2, {}), /cost something/);
+    await assert.rejects(spend(2, { energy: -5 }), /invalid cost/);
+  });
+
+  test('campaign_spend requires an enabled campaign and acts only for the caller', async () => {
+    const user = await seedUser(db);
+    await assert.rejects(
+      asUser(db, user, 'select public.campaign_spend($1, $2, $3::jsonb)', ['ember_forge', 1, '{"energy": 1}']),
+      /not enabled/,
+    );
+    await assert.rejects(asAnon(db, 'select public.campaign_spend($1, $2, $3::jsonb)', ['ember_forge', 1, '{"energy": 1}']));
+  });
+
+  test('a reversal cancels an award once; the stage already bought stays', async () => {
+    const user = await optedInUser();
+    await award(user, 'energy', 40, 'ws-r');
+    await award(user, 'stone_emberforge', 12, 'ws-r');
+    await asUser(db, user, 'select public.campaign_spend($1, $2, $3::jsonb)', ['ember_forge', 1, '{"energy": 40, "stone_emberforge": 12}']);
+    const reverse = () =>
+      asUser(
+        db,
+        user,
+        `insert into public.campaign_ledger (user_id, kind, resource, amount, source_type, source_ref, award_date)
+         values ($1, 'reversal', 'energy', -40, 'session', 'ws-r', current_date)`,
+        [user],
+      );
+    await reverse();
+    await assert.rejects(reverse());
+    assert.equal(await balance(user, 'energy'), -40);
+    const { rows } = await asUser(
+      db,
+      user,
+      "select max(target_stage)::int as stage from public.campaign_ledger where user_id = $1 and kind = 'spend' and building_key = 'ember_forge'",
+      [user],
+    );
+    assert.equal(rows[0].stage, 1);
+  });
+});
+
+// ---------------------------------------------------------------------
 // Phase 12 / AC-13: account-deletion completeness
 // ---------------------------------------------------------------------
 
@@ -1230,6 +1377,21 @@ describe('AC-13: account deletion leaves zero residual rows across every user-sc
       [user],
     );
 
+    // FR-10: Campaign state and ledger.
+    await asUser(
+      db,
+      user,
+      `insert into public.campaign_state (user_id, hero_name, hero_class) values ($1, 'Aria', 'mage')`,
+      [user],
+    );
+    await asUser(
+      db,
+      user,
+      `insert into public.campaign_ledger (user_id, kind, resource, amount, source_type, source_ref, award_date, workout_plan_id)
+       values ($1, 'award', 'energy', 30, 'session', $2, current_date, $3)`,
+      [user, workoutSession.rows[0].id, planV1.rows[0].id],
+    );
+
     // Sanity check: every table actually has at least one row for this user before deletion.
     const tablesWithUserId = [
       'profiles',
@@ -1244,6 +1406,8 @@ describe('AC-13: account deletion leaves zero residual rows across every user-sc
       'weight_entries',
       'nutrition_targets',
       'food_log_entries',
+      'campaign_state',
+      'campaign_ledger',
     ];
     for (const table of tablesWithUserId) {
       const idCol = table === 'profiles' ? 'user_id' : 'user_id';
