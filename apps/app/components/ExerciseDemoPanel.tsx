@@ -59,7 +59,7 @@ export default function ExerciseDemoPanel({
   exerciseName,
   muscles = null,
   testID = 'exercise-demo',
-  variant = 'light',
+  variant = 'dark',
   height = 260,
 }: ExerciseDemoPanelProps) {
   const dark = variant === 'dark';
@@ -121,7 +121,7 @@ const NO_DEMO_NOTE = 'No movement demo for this exercise yet. Worked muscles are
  * It must be visible wherever the figure is shown, so a screen that renders
  * any ExerciseDemoPanel also renders this once, rather than under every demo.
  */
-export function DemoModelCredit({ testID = 'demo-model-credit', variant = 'light' }: { testID?: string; variant?: 'light' | 'dark' }) {
+export function DemoModelCredit({ testID = 'demo-model-credit', variant = 'dark' }: { testID?: string; variant?: 'light' | 'dark' }) {
   return (
     <Text testID={testID} style={[styles.credit, variant === 'dark' && styles.creditDark]}>
       {DEMO_MODEL_CREDIT}

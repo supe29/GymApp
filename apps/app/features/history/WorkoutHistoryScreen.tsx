@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import EmptyState from '../../components/EmptyState';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { colors } from '../../theme/theme';
 
 export interface WorkoutHistoryScreenProps {
   client?: GymSupabaseClient;
@@ -41,7 +42,7 @@ export default function WorkoutHistoryScreen({ client = getSupabaseClient(), use
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="history-loading">Loading...</Text>
+        <Text testID="history-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -101,10 +102,25 @@ export default function WorkoutHistoryScreen({ client = getSupabaseClient(), use
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  error: { color: '#b00020' },
-  sessionCard: { marginBottom: 20, borderBottomWidth: 1, borderBottomColor: '#eee', paddingBottom: 12 },
-  sessionDate: { fontSize: 16, fontWeight: '600' },
-  sessionType: { fontSize: 13, color: '#666', marginBottom: 6 },
-  exerciseLine: { fontSize: 14, marginTop: 2 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  error: { color: colors.danger, fontWeight: '600' },
+  sessionCard: { marginBottom: 12, padding: 16, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  sessionDate: { fontSize: 17, fontWeight: '800', color: colors.text },
+  sessionType: {
+    alignSelf: 'flex-start',
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.accent,
+    backgroundColor: colors.accentDim,
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    overflow: 'hidden',
+    marginTop: 6,
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  exerciseLine: { fontSize: 14, marginTop: 4, color: colors.text },
 });

@@ -21,6 +21,8 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - FR-2.6: When a scheduled session's day has passed without it being done, the system must flag it as missed and suggest what to do, ranked by fixed rules with a plain-language reason: do it on a free day (today if possible, moving today's session to a later free day if needed), merge it into the next session if the combined session stays at 8 exercises or fewer, or skip it. The user chooses; nothing is moved automatically, and any choice can be undone. A missed session the user never resolves stays missed for that week only.
 - FR-2.7: Each training day's focus (which muscle groups, and so which exercises) must suit the user's chosen weekdays. By default the system recommends it deterministically from the base split (FR-2.1) and the weekday spacing: a day with a rest day on each side may be full body, and back-to-back days get different focuses (e.g. Upper then Lower) so muscle groups get a rest day; each recommended day states why. The user may instead pick a named split (full body, upper/lower, push/pull/legs) or set each day's focus (one or two of Full Body, Upper, Lower, Push, Pull, Legs, e.g. "Pull + Legs"), and may add a core finisher (dedicated ab exercises at the end) to any day; by default it is on for about every other day that does not already train abs. Back-to-back days that share most muscles get a non-blocking warning. Any change is previewed and applied through FR-2.4 regeneration as a new plan version (DR-5); exercise selection, beginner safety (SR-3) and equipment rules (SR-6) are unchanged.
 - FR-2.8: Once training weekdays are chosen, the user must be able to switch the plan between a week view (the FR-2.5 day-by-day list) and a month view, and move to earlier and later weeks and months. The month view is a Monday-first calendar: each training day shows its focus (the session name) and its status (done, today, upcoming, missed, skipped), rest days are blank, and tapping a day opens its week. Past weeks show the sessions completed in them as done, whatever their age, and a workout logged on a day with no scheduled session is still marked. Days before the current plan version took effect are not attributed to it (DR-5): they show no planned session, only workouts logged then. Only the current week offers missed-session options, undo and starting a session (FR-2.6); other weeks are read-only.
+- FR-2.9: Each generated session must aim for the best stimulus-to-fatigue ratio, by fixed rules (AI-1): (a) exercises are ordered compound before isolation, and the day's priority muscles come first while the user is fresh (the first focus of a two-focus day, otherwise the first muscle of the day's list); core finishers stay last; (b) an exercise that repeats a movement already in the session (same compound/isolation type and same primary muscles) is avoided when another exercise fits the slot; (c) at most one compound lift that loads the lower back per session when an alternative exists, so the target muscle, not the lower back, limits the set; (d) every exercise states its target reps in reserve (RIR): 1–2 on compounds and 0–1 on isolations, one rep more for beginners (SR-4). Rest between sets follows FR-5.4. The order, RIR and any pairing are explained in the exercise's "why" (NFR-7).
+- FR-2.10: The generator must pair exercises into supersets (A1/A2) when they interfere little: same compound/isolation type, neither exercise's primary muscle worked by the other, not both loading the lower back, and a low weighted muscle overlap. Opposing muscle groups (e.g. chest with back, biceps with triceps, quadriceps with hamstrings) are preferred, and unrelated groups are the fallback. Exercises that cannot be paired are done as straight sets, and core finishers are never paired. The plan shows each pair together, labelled A1/A2, B1/B2 and so on.
 
 ### 1.3 Nutrition Plan Generation
 - FR-3.1: On profile completion, the system must generate daily calorie and macronutrient (protein/carbs/fat) targets, computed deterministically from the user's profile and goal.
@@ -37,8 +39,9 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - FR-5.1: A user must be able to log a workout session: for each exercise, log one or more sets with weight and reps (and optionally RPE).
 - FR-5.2: A logged session may be attached to a planned session (pre-filled with prescribed exercises, editable) or created freeform with no plan attached.
 - FR-5.3: Within a session, the user must be able to add exercises not in the prescribed plan, skip a prescribed exercise, or substitute one exercise for another. Wherever exercises are added (plan-attached and freeform sessions), the user picks them by searching the available exercises by name or by the muscles they work.
-- FR-5.4: The app must offer a rest timer between logged sets. Each exercise has its own rest, set deterministically from the user's goal and whether the exercise is compound or isolation (longer for strength and compound lifts, shorter for fat loss and isolation moves), shown with the exercise and its reason; logging a set starts that rest counting down, and the user is alerted when it is over. No rest is counted after the last prescribed set.
+- FR-5.4: The app must offer a rest timer between logged sets. Each exercise has its own rest, set deterministically from the user's goal and whether the exercise is compound or isolation (2–4 minutes for compound lifts and 1–2 minutes for isolation moves for every goal, longest for strength; FR-2.9), shown with the exercise and its reason; logging a set starts that rest counting down, and the user is alerted when it is over. No rest is counted after the last prescribed set.
 - FR-5.5: Completed sessions must be persisted and viewable in a workout history.
+- FR-5.6: In a plan-attached session, superset exercises (FR-2.10) are done alternately. After a set of one, the partner is marked "Up next" (and scrolled into view) while it still has sets left, and the rest is half the FR-5.4 rest, so each muscle still gets at least its full rest between its own sets. Once the partner has no sets left, or it is skipped, the remaining exercise goes back to straight sets with the full rest. A swapped-in exercise keeps its slot's pairing. Added exercises and exercises merged in from a missed session (FR-2.6) are done as straight sets.
 
 ### 1.6 Progressive Overload / Plan Adaptation
 - FR-6.1: After a logged session, the system must evaluate performance per exercise against its prescription and, for the next scheduled occurrence of that exercise, propose an adjustment (weight increase, rep increase, or hold) using a defined, deterministic rule (see Assumptions for the specific rule).
@@ -62,6 +65,11 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
   - The day's plan is the plan-attached session(s) logged that day, using the plan version actually followed (DR-5). If none were logged, it is the session(s) the weekly schedule puts on that date (FR-2.5).
   - Muscles worked outside the plan are listed separately as extra work. On a day with no plan, only the work done is shown, with no percent.
   - The 3D model (FR-4.x) is tinted per region in proportion to these values. The same data is shown as a list, which is also the non-visual fallback.
+  - Every value is computed deterministically (AI-1).
+- FR-8.6: The body progress view must also offer a weekly view (Monday to Sunday, matching the plan's week, FR-2.5), chosen with a Day/Week toggle, where the user can step back to earlier weeks.
+  - The week's plan is the sum of each day's plan as defined in FR-8.5, including days still ahead in the current week, so the view shows what is left to do this week. Done work is every set logged that week, weighted as in FR-8.5.
+  - Per muscle, overall percent, extra work, 3D tinting and the list fallback all follow FR-8.5, applied to the week.
+  - The view also shows each day of the week with its own overall percent (or rest); choosing a day opens the per-day view for that date.
   - Every value is computed deterministically (AI-1).
 
 ### 1.9 Authentication & Account Management
@@ -123,7 +131,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 4. Daily totals update against calorie/macro targets.
 
 ### 2.6 Progress Review
-1. User opens the progress section, which opens on today's body progress (FR-8.5): the 3D model tinted by how much of each muscle's planned work is done, the overall percent, and what is left. They can step back to earlier days.
+1. User opens the progress section, which opens on today's body progress (FR-8.5): the 3D model tinted by how much of each muscle's planned work is done, the overall percent, and what is left. They can step back to earlier days, or switch to the week view (FR-8.6) to see the week's progress per muscle and each day's percent.
 2. User views weight trend chart (with ability to log a new weight entry).
 3. User views a list of exercises with current PRs and PR history.
 
@@ -276,6 +284,11 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
   - the 3D model tints each muscle in proportion to its value;
   - the 3D model labels each targeted muscle on the side facing the user with its percent (a tick once done), and each extra muscle with its set count, matching the list;
   - the same data is available in the list.
+- AC-31: Given a week with planned sessions on several days, some of whose sets have been logged, when the user opens body progress in week view for that week, then:
+  - each targeted muscle shows the week's done, planned and remaining weighted sets, summed over the week's days, and its percent (capped at 100);
+  - the overall percent equals the week's planned work done divided by the week's planned work, with days still ahead in the current week counted as planned;
+  - each day of the week shows its own overall percent, or rest, and choosing a day opens the per-day view for that date;
+  - the user can step back to earlier weeks but not past the current week.
 
 **Campaign (FR-10)**
 - AC-23: Given a user has completed the day's planned session, when they log extra sets or a second session that day, or train on a scheduled rest day, then no further resources are awarded, and the session summary shows only the resources the planned work earned.
@@ -283,6 +296,11 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - AC-25: Given a user has opted into the Campaign, when they turn it off in their profile, then the Campaign tab and the session-summary reward card disappear, and plan, logging, nutrition and progress behave exactly as for a user who never opted in.
 - AC-26: Given the Chapter 1 goal is met, when the user loses the Stone Guardian battle, then nothing is taken away and they can retry at once; when they win, then a Relic is awarded once and Chapter 2 is shown as next (locked until its content exists).
 - AC-27: Given two users who each complete every planned session, one on a 2-day plan and one on a 4-day plan, then both can meet the Chapter 1 goal and afford the Ember Forge restoration within the same 4-week block.
+
+**Training efficiency (FR-2.9, FR-2.10, FR-5.6)**
+- AC-28: Given a generated session, then every compound exercise comes before every isolation exercise (core finishers last), the first exercise targets the day's priority muscle, no two exercises repeat the same movement when the library offers an alternative, at most one lower-back-loading compound appears when an alternative exists, and every exercise shows its target RIR.
+- AC-29: Given a generated session with superset pairs, then each pair is two adjacent exercises of the same compound/isolation type, neither works the other's primary muscle, and the plan shows them together as A1/A2 with a reason in "why".
+- AC-30: Given a plan-attached session with a superset, when the user logs a set of A1, then A2 is marked up next and the rest shown is half the FR-5.4 rest; when A2 is skipped, then A1 shows its full FR-5.4 rest as straight sets.
 
 ---
 

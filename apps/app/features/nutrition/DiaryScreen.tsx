@@ -19,6 +19,8 @@ import BarcodeScanScreen from './BarcodeScanScreen';
 import CustomFoodForm from './CustomFoodForm';
 import FoodSearchScreen from './FoodSearchScreen';
 import ManualBarcodeEntry from './ManualBarcodeEntry';
+import AppIcon from '../../components/ui/AppIcon';
+import { colors } from '../../theme/theme';
 
 export interface DiaryScreenProps {
   client: GymSupabaseClient;
@@ -165,7 +167,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="diary-loading">Loading...</Text>
+        <Text testID="diary-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -291,7 +293,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   const mealGroups = groupByMealSlot(entries);
 
   return (
-    <ScrollView style={styles.container} testID="diary-screen">
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="diary-screen">
       <Text style={styles.title}>Today&apos;s diary</Text>
 
       {error ? (
@@ -324,7 +326,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
             <Text style={styles.mealGroupTitle}>{MEAL_SLOT_LABEL[slot]}</Text>
             {slotEntries.map((entry) => (
               <View key={entry.id} testID={`diary-entry-${entry.id}`} style={styles.entryRow}>
-                <View>
+                <View style={styles.entryMain}>
                   <Text style={styles.entryName}>{entry.foodName}</Text>
                   <Text style={styles.entryMeta}>
                     {formatPortion(entry.portionQuantity, entry.portionDescription)} · {Math.round(entry.caloriesPerPortion * entry.portionQuantity)} kcal
@@ -356,9 +358,11 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
 
       <View style={styles.actionsRow}>
         <Pressable testID="diary-add-search-button" style={styles.actionButton} onPress={handleStartSearch} accessibilityRole="button">
+          <AppIcon name="search" color={colors.accent} size={18} />
           <Text style={styles.actionButtonText}>Search</Text>
         </Pressable>
         <Pressable testID="diary-add-scan-button" style={styles.actionButton} onPress={handleStartScan} accessibilityRole="button">
+          <AppIcon name="barcode" color={colors.accent} size={18} />
           <Text style={styles.actionButtonText}>Scan barcode</Text>
         </Pressable>
         <Pressable
@@ -370,6 +374,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
           }}
           accessibilityRole="button"
         >
+          <AppIcon name="edit" color={colors.accent} size={18} />
           <Text style={styles.actionButtonText}>Custom food</Text>
         </Pressable>
       </View>
@@ -378,37 +383,102 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 12 },
-  subtle: { fontSize: 13, color: '#666', marginBottom: 16 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 12, marginBottom: 6 },
-  error: { color: '#b00020', marginVertical: 8 },
-  totalsCard: { backgroundColor: '#f5f5f5', borderRadius: 8, padding: 14, marginBottom: 16 },
-  totalsRow: { fontSize: 14, marginBottom: 4 },
-  mealGroup: { marginBottom: 16 },
-  mealGroupTitle: { fontSize: 15, fontWeight: '600', marginBottom: 6 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  content: { paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  muted: { color: colors.muted },
+  title: { fontSize: 28, fontWeight: '900', marginBottom: 14, color: colors.text, letterSpacing: -0.4 },
+  subtle: { fontSize: 14, color: colors.muted, marginBottom: 16 },
+  label: { fontSize: 12, fontWeight: '800', marginTop: 16, marginBottom: 8, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  error: { color: colors.danger, marginVertical: 8, fontWeight: '600' },
+  totalsCard: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
+  totalsRow: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.text,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    overflow: 'hidden',
+    fontVariant: ['tabular-nums'],
+  },
+  mealGroup: {
+    marginBottom: 14,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 4,
+  },
+  mealGroupTitle: { fontSize: 12, fontWeight: '800', marginBottom: 4, color: colors.accent, textTransform: 'uppercase', letterSpacing: 1.2 },
   entryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    paddingVertical: 12,
+    gap: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  entryName: { fontSize: 14, fontWeight: '600' },
-  entryMeta: { fontSize: 12, color: '#666' },
-  deleteText: { color: '#b00020', fontSize: 13 },
+  entryMain: { flex: 1 },
+  entryName: { fontSize: 15, fontWeight: '700', color: colors.text },
+  entryMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  deleteText: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '700',
+    backgroundColor: colors.dangerDim,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    overflow: 'hidden',
+  },
   actionsRow: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 24 },
-  actionButton: { flex: 1, backgroundColor: '#111', borderRadius: 8, padding: 12, alignItems: 'center' },
-  actionButtonText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  mealSlotRow: { flexDirection: 'row', gap: 8 },
-  mealSlotButton: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, alignItems: 'center' },
-  mealSlotButtonActive: { backgroundColor: '#111', borderColor: '#111' },
-  mealSlotText: { fontSize: 12, fontWeight: '600', color: '#111' },
-  mealSlotTextActive: { color: '#fff' },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  logButton: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center', marginTop: 20 },
-  logButtonText: { color: '#fff', fontWeight: '600' },
-  cancelButton: { marginTop: 12, alignItems: 'center' },
-  cancelButtonText: { color: '#666' },
+  actionButton: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 6,
+  },
+  actionButtonText: { color: colors.text, fontWeight: '700', fontSize: 13, textAlign: 'center' },
+  mealSlotRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  mealSlotButton: {
+    flexGrow: 1,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  mealSlotButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  mealSlotText: { fontSize: 13, fontWeight: '700', color: colors.text },
+  mealSlotTextActive: { color: colors.accentInk },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    padding: 12,
+    alignSelf: 'flex-start',
+  },
+  logButton: { backgroundColor: colors.accent, borderRadius: 16, height: 54, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  logButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  cancelButtonText: { color: colors.muted, fontWeight: '700' },
 });

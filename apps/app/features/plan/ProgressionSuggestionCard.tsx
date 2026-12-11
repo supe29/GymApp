@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import NumberStepper from '../../components/NumberStepper';
+import { colors } from '../../theme/theme';
 
 export type ProgressionAction = 'increase_weight' | 'increase_reps' | 'hold';
 export type ProgressionSuggestionStatus = 'pending' | 'accepted' | 'declined' | 'overridden';
@@ -112,7 +113,7 @@ export default function ProgressionSuggestionCard({
               onPress={onDecline}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>Decline</Text>
+              <Text style={[styles.buttonText, styles.buttonSecondaryText]}>Decline</Text>
             </Pressable>
             <Pressable
               testID={`progression-card-${exerciseId}-override-toggle`}
@@ -120,7 +121,7 @@ export default function ProgressionSuggestionCard({
               onPress={() => setShowOverride(true)}
               accessibilityRole="button"
             >
-              <Text style={styles.buttonText}>Override</Text>
+              <Text style={[styles.buttonText, styles.buttonSecondaryText]}>Override</Text>
             </Pressable>
           </View>
         )
@@ -134,15 +135,23 @@ export default function ProgressionSuggestionCard({
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 16, borderWidth: 1, borderColor: '#eee', borderRadius: 8, padding: 14 },
-  exerciseName: { fontSize: 16, fontWeight: '600' },
-  actionLabel: { fontSize: 14, fontWeight: '600', color: '#333', marginTop: 4 },
-  rationale: { fontSize: 13, color: '#555', marginTop: 6, marginBottom: 10 },
-  actionsRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  button: { backgroundColor: '#111', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, marginTop: 6 },
-  buttonSecondary: { backgroundColor: '#666' },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  stepperRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  stepperLabel: { fontSize: 13, fontWeight: '600' },
-  resolvedText: { fontSize: 13, color: '#666', fontStyle: 'italic' },
+  container: {
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+  },
+  exerciseName: { fontSize: 16, fontWeight: '800', color: colors.text },
+  actionLabel: { fontSize: 14, fontWeight: '700', color: colors.accent, marginTop: 4 },
+  rationale: { fontSize: 13, color: colors.muted, marginTop: 6, marginBottom: 10, lineHeight: 18 },
+  actionsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  button: { backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18, marginTop: 6 },
+  buttonSecondary: { backgroundColor: colors.cardStrong, borderWidth: 1, borderColor: colors.borderStrong },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 13 },
+  buttonSecondaryText: { color: colors.text },
+  stepperRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  stepperLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  resolvedText: { fontSize: 13, color: colors.success, fontWeight: '700' },
 });

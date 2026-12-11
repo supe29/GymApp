@@ -1,8 +1,9 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { getProfile, getSession, type GymSupabaseClient } from 'api-client';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { colors, navigationColors } from '../theme/theme';
 import OnboardingFlow from '../features/onboarding/OnboardingFlow';
 import { getSupabaseClient } from '../lib/supabaseClient';
 import AuthGate from './AuthGate';
@@ -41,7 +42,10 @@ function SignedInRouter({ client }: { client: GymSupabaseClient }) {
   if (!userId || hasProfile === undefined) {
     return (
       <View style={styles.container}>
-        <Text testID="app-loading">Loading...</Text>
+        <ActivityIndicator color={colors.accent} />
+        <Text testID="app-loading" style={styles.loadingText}>
+          Loading...
+        </Text>
       </View>
     );
   }
@@ -53,12 +57,15 @@ function SignedInRouter({ client }: { client: GymSupabaseClient }) {
   return <MainTabs client={client} userId={userId} />;
 }
 
+/** Dark headers, tab bar and screen backgrounds everywhere (the Campaign styles its own stack). */
+const navigationTheme: Theme = { ...DarkTheme, colors: { ...DarkTheme.colors, ...navigationColors } };
+
 /** Enforces FR-9.4 (no functionality reachable without signing in) for real. */
 export default function AppNavigator() {
   const client = getSupabaseClient();
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navigationTheme}>
       <AuthGate client={client} renderSignedOut={() => <AuthNavigator client={client} />}>
         <SignedInRouter client={client} />
       </AuthGate>
@@ -67,5 +74,6 @@ export default function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, gap: 12 },
+  loadingText: { color: colors.muted, fontWeight: '600' },
 });

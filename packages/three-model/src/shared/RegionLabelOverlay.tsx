@@ -1,7 +1,7 @@
 // FR-8.5: draws the on-model numbers laid out by ../regionLabels.ts on top
-// of the 3D canvas, like an anatomy diagram: plain black text beside the
-// body and a black arrow from it that runs out horizontally, bends, and
-// points into the muscle. Every line and arrowhead has a thin white edge so
+// of the 3D canvas, like an anatomy diagram: plain light text beside the
+// body and a light arrow from it that runs out horizontally, bends, and
+// points into the muscle (the app is dark). Every line and arrowhead has a thin dark edge so
 // it stays visible where it crosses the grey body.
 // Lines are SVG (react-native-svg, which also renders on web) and the text is
 // plain React Native, so the same component works in both adapters. It never
@@ -14,8 +14,8 @@ import Svg, { Polygon, Polyline } from 'react-native-svg';
 
 import { LABEL_HEIGHT_PX, LABEL_TEXT_GAP_PX, labelWidth, type PlacedLabel } from '../regionLabels';
 
-const INK = '#111111';
-const HALO = '#ffffff';
+const INK = '#f5f7fa';
+const HALO = '#0b0d10';
 /** Length of the horizontal stroke that starts each arrow at its text. */
 const LEADER_SHELF_PX = 12;
 /** Arrowhead length and half-width. */

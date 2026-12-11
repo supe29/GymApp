@@ -172,6 +172,10 @@ export interface Database {
           target_reps_max: number | null;
           target_weight_kg: number | null;
           intensity_note: string | null;
+          // 0014 (FR-2.9/FR-2.10); null on rows written before it.
+          superset_group: number | null;
+          target_rir_min: number | null;
+          target_rir_max: number | null;
           created_at: string;
         };
         Insert: Omit<

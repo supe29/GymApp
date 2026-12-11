@@ -19,6 +19,9 @@ import {
   filterByEquipmentSubset,
   restBetweenSets,
   filterByMuscleGroup,
+  formatRir,
+  supersetLabels,
+  supersetRest,
   type ExerciseWithTags,
   type FitnessLevel,
   type Goal,
@@ -74,6 +77,10 @@ interface SessionSlot {
   nextSetIndex: number;
   loggedSets: LoggedSetDisplay[];
   showSubstituteOptions: boolean;
+  /** FR-2.10: the plan's superset number (kept across a swap); null/absent = straight sets. */
+  supersetGroup?: number | null;
+  /** FR-2.9: e.g. "1–2 RIR". */
+  rir?: string | null;
 }
 
 interface SuggestionCardState {
@@ -150,6 +157,21 @@ export default function SessionScreen({
   // Every exercise shows its movement demo by default; these are the ones the user has hidden.
   // Keyed by slot id, so a substitution swaps the demo to the new exercise.
   const [hiddenDemoSlotIds, setHiddenDemoSlotIds] = useState<ReadonlySet<string>>(new Set());
+  // FR-5.6: the superset partner whose set comes next, scrolled to and marked "Up next".
+  const [upNextSlotId, setUpNextSlotId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const slotOffsetsRef = useRef(new Map<string, number>());
+  // FR-2.10: A1/A2 labels over the exercises still in play — a skipped
+  // partner leaves the other as straight sets.
+  const labelBySlotId = useMemo(() => {
+    const labels = supersetLabels(slots.map((slot) => (slot.skipped ? { supersetGroup: null } : slot)));
+    return new Map(slots.map((slot, i) => [slot.id, labels[i]] as const));
+  }, [slots]);
+  function supersetPartnerOf(slotId: string): SessionSlot | null {
+    const label = labelBySlotId.get(slotId);
+    if (!label) return null;
+    return slots.find((other) => other.id !== slotId && labelBySlotId.get(other.id)?.[0] === label[0]) ?? null;
+  }
   const queueRef = useRef<OfflineQueueHandle | null>(null);
   // Stable per-exercise objects, so an open demo figure isn't handed a new muscles prop on every render.
   const musclesByExerciseId = useMemo(
@@ -203,9 +225,11 @@ export default function SessionScreen({
                 name: `${mainPlannedResult.data.name} + ${merged.name}`,
                 exercises: [
                   ...mainPlannedResult.data.exercises,
-                  ...merged.exercises.filter(
-                    (ex) => !mainPlannedResult.data?.exercises.some((own) => own.exerciseId === ex.exerciseId),
-                  ),
+                  // FR-2.10: the missed session's exercises are done as straight
+                  // sets, since its superset numbers would clash with today's.
+                  ...merged.exercises
+                    .filter((ex) => !mainPlannedResult.data?.exercises.some((own) => own.exerciseId === ex.exerciseId))
+                    .map((ex) => ({ ...ex, supersetGroup: null })),
                 ],
               },
             }
@@ -254,6 +278,8 @@ export default function SessionScreen({
             nextSetIndex: 1,
             loggedSets: [],
             showSubstituteOptions: false,
+            supersetGroup: ex.supersetGroup ?? null,
+            rir: formatRir(ex.targetRirMin, ex.targetRirMax),
           })),
         );
       }
@@ -304,6 +330,16 @@ export default function SessionScreen({
       reps: input.reps,
       rpe: input.rpe,
     });
+
+    // FR-5.6: in a superset, the next set is the partner's, if it has any left.
+    const partner = supersetPartnerOf(slot.id);
+    if (partner && partner.loggedSets.length < partner.targetSets) {
+      setUpNextSlotId(partner.id);
+      const y = slotOffsetsRef.current.get(partner.id);
+      if (y !== undefined) scrollRef.current?.scrollTo?.({ y: Math.max(0, y - 12), animated: !reduced });
+    } else {
+      setUpNextSlotId((current) => (current === slot.id ? null : current));
+    }
   }
 
   function handleRetrySet(id: string) {
@@ -653,7 +689,7 @@ export default function SessionScreen({
 
   return (
     <View style={s.screen}>
-      <ScrollView style={s.screen} contentContainerStyle={s.content} testID="session-screen">
+      <ScrollView ref={scrollRef} style={s.screen} contentContainerStyle={s.content} testID="session-screen">
         <SessionHeader
           name={sessionMeta.name}
           startedAt={sessionMeta.startedAt}
@@ -670,8 +706,21 @@ export default function SessionScreen({
           </View>
         ) : null}
 
-        {slots.map((slot, index) => (
-          <Animated.View key={slot.id} entering={staggerIn(index, reduced)}>
+        {slots.map((slot, index) => {
+          const label = labelBySlotId.get(slot.id) ?? null;
+          const partner = supersetPartnerOf(slot.id);
+          // FR-5.6: half rest while the partner still has sets to alternate with; full rest once it is done.
+          const alternating = partner !== null && partner.loggedSets.length < partner.targetSets;
+          const mechanic = exerciseLibrary.find((e) => e.id === slot.exerciseId)?.mechanic ?? null;
+          const rest = alternating
+            ? supersetRest(profileGoal?.goal, mechanic)
+            : (restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null));
+          return (
+          <Animated.View
+            key={slot.id}
+            entering={staggerIn(index, reduced)}
+            onLayout={(e) => slotOffsetsRef.current.set(slot.id, e.nativeEvent.layout.y)}
+          >
             {slot.skipped ? (
               <View style={[s.card, styles.skippedCard]}>
                 <View testID={`session-slot-${slot.id}-skipped`} style={styles.skippedRow}>
@@ -689,17 +738,23 @@ export default function SessionScreen({
                 />
               </View>
             ) : (
-              <Animated.View key={slot.exerciseId} entering={reduced ? undefined : FadeIn.duration(320)} style={s.card}>
+              <Animated.View
+                key={slot.exerciseId}
+                entering={reduced ? undefined : FadeIn.duration(320)}
+                style={[s.card, label !== null && styles.supersetCard, upNextSlotId === slot.id && styles.upNextCard]}
+                testID={upNextSlotId === slot.id ? `session-slot-${slot.id}-up-next` : undefined}
+              >
                 <SetLogger
                   exerciseId={slot.exerciseId}
                   exerciseName={slot.exerciseName}
-                  eyebrow={`Exercise ${index + 1} of ${slots.length}`}
+                  eyebrow={`${upNextSlotId === slot.id ? 'Up next · ' : ''}${label ? `Superset ${label} · ` : ''}Exercise ${index + 1} of ${slots.length}`}
+                  superset={label && partner ? { label, partnerName: partner.exerciseName } : undefined}
                   loggedSets={slot.loggedSets}
                   onLogSet={(input) => handleLogSet(slot.id, input)}
                   onRetrySet={handleRetrySet}
                   onDeleteSet={(id) => void handleDeleteSet(slot.id, id)}
                   previousSet={slot.previousSet ?? undefined}
-                  rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
+                  rest={rest}
                   headerAccessory={
                     <>
                       <View style={styles.actionBar}>
@@ -744,6 +799,7 @@ export default function SessionScreen({
                           repsMin: slot.targetRepsMin,
                           repsMax: slot.targetRepsMax,
                           weightKg: slot.targetWeightKg,
+                          rir: slot.rir ?? null,
                         }
                       : undefined
                   }
@@ -751,7 +807,8 @@ export default function SessionScreen({
               </Animated.View>
             )}
           </Animated.View>
-        ))}
+          );
+        })}
 
         <PressableScale
           testID="session-add-exercise-toggle"
@@ -967,6 +1024,8 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', borderRadius: 3, backgroundColor: c.accent },
   errorBox: { backgroundColor: c.dangerDim, borderRadius: 14, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(255,92,92,0.3)' },
   errorText: { color: c.danger, fontWeight: '600' },
+  supersetCard: { borderLeftWidth: 3, borderLeftColor: c.accent },
+  upNextCard: { borderColor: c.accent, borderWidth: 1.5 },
   skippedCard: { opacity: 0.6, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   skippedRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   skippedText: { color: c.muted, fontSize: 15, fontWeight: '700', textDecorationLine: 'line-through', flexShrink: 1 },

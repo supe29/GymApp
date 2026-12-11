@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface ResetPasswordScreenProps {
   client?: GymSupabaseClient;
@@ -47,7 +48,7 @@ export default function ResetPasswordScreen({
     <View style={styles.container}>
       <Text style={styles.title}>Set a new password</Text>
 
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="reset-password-new"
         style={styles.input}
         placeholder="New password"
@@ -56,7 +57,7 @@ export default function ResetPasswordScreen({
         value={password}
         onChangeText={setPassword}
       />
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="reset-password-confirm"
         style={styles.input}
         placeholder="Confirm new password"
@@ -86,22 +87,30 @@ export default function ResetPasswordScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '600', marginBottom: 16 },
+  container: { flex: 1, padding: 24, justifyContent: 'center', backgroundColor: colors.bg, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  muted: { color: colors.muted, fontSize: 15, lineHeight: 21, marginBottom: 16 },
+  title: { fontSize: 32, fontWeight: '900', marginBottom: 24, color: colors.text, letterSpacing: -0.5 },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    padding: 12,
+    borderColor: colors.borderStrong,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    color: colors.text,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 15,
     marginBottom: 12,
   },
   button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 12,
+    marginTop: 4,
   },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginBottom: 12 },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 16 },
+  error: { color: colors.danger, marginBottom: 12, fontWeight: '600' },
+  link: { color: colors.accent, fontWeight: '700', textAlign: 'center', marginTop: 10 },
 });

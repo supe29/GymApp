@@ -40,6 +40,8 @@ export interface SetLoggerProps {
   rest?: RestBetweenSets;
   /** Small caps line above the name, e.g. "Exercise 2 of 5". */
   eyebrow?: string;
+  /** FR-2.10/FR-5.6: set when this exercise alternates with a partner; `rest` is then the superset rest. */
+  superset?: SupersetInfo;
 }
 
 /**
@@ -76,12 +78,22 @@ export interface SetTarget {
   repsMin: number;
   repsMax: number | null;
   weightKg: number | null;
+  /** FR-2.9: reps in reserve, e.g. "1–2 RIR" (absent on plans that predate it). */
+  rir?: string | null;
+}
+
+/** FR-2.10: this exercise is half of a superset. */
+export interface SupersetInfo {
+  /** e.g. "A1". */
+  label: string;
+  partnerName: string;
 }
 
 function formatTarget(target: SetTarget): string {
   const reps = target.repsMax != null && target.repsMax !== target.repsMin ? `${target.repsMin}–${target.repsMax}` : `${target.repsMin}`;
   const weight = target.weightKg != null ? ` @ ${target.weightKg} kg` : '';
-  return `Target: ${target.sets} × ${reps} reps${weight}`;
+  const rir = target.rir ? ` · ${target.rir}` : '';
+  return `Target: ${target.sets} × ${reps} reps${weight}${rir}`;
 }
 
 const WEIGHT_STEP_KG = 2.5;
@@ -150,6 +162,7 @@ export default function SetLogger({
   headerAccessory,
   rest,
   eyebrow,
+  superset,
 }: SetLoggerProps) {
   const { reduced } = useMotion();
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
@@ -217,8 +230,16 @@ export default function SetLogger({
         </>
       ) : null}
 
-      {previousSet?.weightKg != null || rest ? (
+      {previousSet?.weightKg != null || rest || superset ? (
         <View style={styles.chipRow}>
+          {superset ? (
+            <View style={[s.chip, styles.supersetChip]}>
+              <SessionIcon name="swap" color={c.accent} size={13} />
+              <Text testID={`set-logger-${exerciseId}-superset`} style={[s.chipText, styles.supersetChipText]}>
+                {`${superset.label} · Superset with ${superset.partnerName}`}
+              </Text>
+            </View>
+          ) : null}
           {previousSet?.weightKg != null ? (
             <View style={s.chip}>
               <SessionIcon name="undo" color={c.muted} size={13} />
@@ -231,7 +252,9 @@ export default function SetLogger({
             <View style={s.chip}>
               <SessionIcon name="clock" color={c.muted} size={13} />
               <Text testID={`set-logger-${exerciseId}-rest`} style={s.chipText}>
-                {`Rest ${formatRest(rest.seconds)} between sets`}
+                {superset
+                  ? `Rest ${formatRest(rest.seconds)}, then ${superset.partnerName}`
+                  : `Rest ${formatRest(rest.seconds)} between sets`}
               </Text>
               <Pressable
                 testID={`set-logger-${exerciseId}-rest-why-toggle`}
@@ -455,6 +478,8 @@ export default function SetLogger({
 const styles = StyleSheet.create({
   container: {},
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  supersetChip: { backgroundColor: c.accentDim },
+  supersetChipText: { color: c.accent, fontWeight: '800' },
   headerText: { flex: 1, gap: 4 },
   progressBadge: { flexDirection: 'row', alignItems: 'baseline' },
   progressBig: { color: c.text, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },

@@ -1,5 +1,6 @@
 import { WEEKDAY_SHORT, type MissedOption, type ScheduleEntry, type Weekday } from 'core';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface MissedSessionCardProps {
   missed: ScheduleEntry;
@@ -74,17 +75,24 @@ export default function MissedSessionCard({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fdf3e6', borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#f3d2a8' },
-  kicker: { fontSize: 12, fontWeight: '700', color: '#b45309', textTransform: 'uppercase', letterSpacing: 0.5 },
-  title: { fontSize: 16, fontWeight: '700', marginTop: 2 },
-  recommendation: { fontSize: 14, fontWeight: '600', marginTop: 8 },
-  reason: { fontSize: 13, color: '#444', marginTop: 2, lineHeight: 18 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  button: { borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
-  primary: { backgroundColor: '#111' },
-  secondary: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccc' },
+  card: {
+    backgroundColor: colors.warnDim,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,181,71,0.3)',
+  },
+  kicker: { fontSize: 11, fontWeight: '800', color: colors.warn, textTransform: 'uppercase', letterSpacing: 1.2 },
+  title: { fontSize: 18, fontWeight: '800', marginTop: 4, color: colors.text },
+  recommendation: { fontSize: 14, fontWeight: '700', marginTop: 10, color: colors.text },
+  reason: { fontSize: 13, color: colors.muted, marginTop: 4, lineHeight: 18 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  button: { borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  primary: { backgroundColor: colors.accent },
+  secondary: { backgroundColor: colors.cardStrong, borderWidth: 1, borderColor: colors.borderStrong },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  secondaryText: { color: '#111' },
-  link: { fontSize: 13, fontWeight: '700', color: '#b45309', marginTop: 8 },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 13 },
+  secondaryText: { color: colors.text },
+  link: { fontSize: 13, fontWeight: '800', color: colors.warn, marginTop: 10 },
 });

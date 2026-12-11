@@ -412,3 +412,115 @@ describe('FR-2.7: generatePlan with day plans', () => {
     expect(generatePlan(input)).toEqual(generatePlan(input));
   });
 });
+
+describe('FR-2.9 / FR-2.10: training efficiency (order, redundancy, supersets, RIR)', () => {
+  function tagged(
+    id: string,
+    primary: string[],
+    secondary: string[],
+    mechanic: 'compound' | 'isolation',
+  ): ExerciseWithTags {
+    return {
+      id,
+      name: id,
+      instructions: null,
+      difficulty: 'beginner',
+      primaryMuscleKeys: primary,
+      secondaryMuscleKeys: secondary,
+      requiredEquipmentKeys: [],
+      category: 'strength',
+      mechanic,
+    };
+  }
+  // An upper-body library: two near-identical chest presses, and enough
+  // pulls/arms/shoulder work to fill an Upper day.
+  const UPPER_LIBRARY: ExerciseWithTags[] = [
+    tagged('a-bench', ['chest'], ['shoulders', 'triceps'], 'compound'),
+    tagged('b-db-bench', ['chest'], ['shoulders', 'triceps'], 'compound'),
+    tagged('c-fly', ['chest'], ['shoulders'], 'isolation'),
+    tagged('d-chin-up', ['lats'], ['biceps', 'middle_back'], 'compound'),
+    tagged('e-row', ['middle_back'], ['biceps', 'lats'], 'compound'),
+    tagged('f-press', ['shoulders'], ['triceps'], 'compound'),
+    tagged('g-lateral', ['shoulders'], [], 'isolation'),
+    tagged('h-curl', ['biceps'], ['forearms'], 'isolation'),
+    tagged('i-pushdown', ['triceps'], [], 'isolation'),
+    tagged('j-deadlift', ['lower_back'], ['glutes', 'hamstrings', 'middle_back'], 'compound'),
+    tagged('k-good-morning', ['hamstrings'], ['lower_back', 'glutes'], 'compound'),
+    tagged('l-leg-curl', ['hamstrings'], [], 'isolation'),
+    tagged('m-back-extension', ['lower_back'], ['glutes'], 'isolation'),
+  ];
+  const upperInput = (overrides: Partial<PlanGeneratorInput> = {}) =>
+    baseInput({
+      exerciseLibrary: UPPER_LIBRARY,
+      availableEquipmentKeys: [],
+      trainingDaysPerWeek: 1,
+      dayPlans: [{ focus: ['upper'], core: false }],
+      ...overrides,
+    });
+
+  test('AC-28: compounds come before isolations, the priority muscle first', () => {
+    for (const session of generatePlan(upperInput()).sessions) {
+      const tiers = session.exercises.map((e) => e.provenance.efficiency.orderTier);
+      const mechanics = session.exercises.map((e) => UPPER_LIBRARY.find((l) => l.id === e.exerciseId)?.mechanic);
+      const lastCompound = mechanics.lastIndexOf('compound');
+      const firstIsolation = mechanics.indexOf('isolation');
+      if (firstIsolation >= 0) expect(lastCompound).toBeLessThan(firstIsolation);
+      expect(session.exercises[0].provenance.muscleGroupTargeted).toBe('chest');
+      expect(tiers[0]).toBe(1);
+    }
+  });
+
+  test('AC-28: no redundant pattern when an alternative exists', () => {
+    const ids = generatePlan(upperInput()).sessions[0].exercises.map((e) => e.exerciseId);
+    expect(ids.includes('a-bench') && ids.includes('b-db-bench')).toBe(false);
+  });
+
+  test('golden rule: at most one lower-back-loading compound per session when alternatives exist', () => {
+    const plan = generatePlan(
+      upperInput({ dayPlans: [{ focus: ['lower'], core: false }], fitnessLevel: 'advanced' }),
+    );
+    const ids = plan.sessions[0].exercises.map((e) => e.exerciseId);
+    expect(ids.filter((id) => id === 'j-deadlift' || id === 'k-good-morning').length).toBeLessThanOrEqual(1);
+  });
+
+  test('AC-29: supersets are pairs of low-interference exercises, adjacent, labelled in the note', () => {
+    const { exercises } = generatePlan(upperInput()).sessions[0];
+    const groups = new Map<number, typeof exercises>();
+    for (const e of exercises) {
+      if (e.supersetGroup === null) continue;
+      groups.set(e.supersetGroup, [...(groups.get(e.supersetGroup) ?? []), e]);
+    }
+    expect(groups.size).toBeGreaterThan(0);
+    for (const pair of groups.values()) {
+      expect(pair).toHaveLength(2);
+      expect(Math.abs(pair[0].orderIndex - pair[1].orderIndex)).toBe(1);
+      expect(pair[0].provenance.efficiency.pairedWithExerciseId).toBe(pair[1].exerciseId);
+      expect(pair[0].intensityNote).toContain('alternate sets with');
+      const [a, b] = pair.map((p) => UPPER_LIBRARY.find((l) => l.id === p.exerciseId) as ExerciseWithTags);
+      expect(a.primaryMuscleKeys.some((m) => [...b.primaryMuscleKeys, ...b.secondaryMuscleKeys].includes(m))).toBe(false);
+    }
+  });
+
+  test('FR-2.9 rule 5: explicit RIR on every exercise, stated in the note', () => {
+    const { exercises } = generatePlan(upperInput()).sessions[0];
+    for (const e of exercises) {
+      expect(e.targetRirMax).toBeGreaterThan(e.targetRirMin);
+      expect(e.intensityNote).toContain(`${e.targetRirMin}-${e.targetRirMax} RIR`);
+    }
+  });
+
+  test('core finishers stay last and are never supersetted', () => {
+    const plan = generatePlan(baseInput({ trainingDaysPerWeek: 1, dayPlans: [{ focus: ['push'], core: true }] }));
+    const ex = plan.sessions[0].exercises;
+    const core = ex.filter((e) => e.provenance.coreFinisher);
+    expect(core.length).toBeGreaterThan(0);
+    expect(ex.slice(-core.length).every((e) => e.provenance.coreFinisher)).toBe(true);
+    expect(core.every((e) => e.supersetGroup === null)).toBe(true);
+  });
+
+  test('stays deterministic regardless of library order', () => {
+    const a = generatePlan(upperInput());
+    const b = generatePlan(upperInput({ exerciseLibrary: [...UPPER_LIBRARY].reverse() }));
+    expect(a).toEqual(b);
+  });
+});

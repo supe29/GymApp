@@ -27,12 +27,13 @@ import {
   validateProfileInput,
 } from 'core';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import RegeneratePlanPrompt from '../plan/RegeneratePlanPrompt';
 import EquipmentChecklist from './EquipmentChecklist';
 import { FITNESS_LEVEL_DISPLAY_LABELS, GOAL_DISPLAY_LABELS, SEX_DISPLAY_LABELS } from './profileLabels';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface EditProfileScreenProps {
   client?: GymSupabaseClient;
@@ -276,7 +277,7 @@ export default function EditProfileScreen({
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="edit-profile-loading">Loading...</Text>
+        <Text testID="edit-profile-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -307,12 +308,12 @@ export default function EditProfileScreen({
         ) : null}
         <Pressable
           testID="delete-account-confirm"
-          style={styles.button}
+          style={[styles.button, styles.buttonDanger]}
           disabled={deleting}
           onPress={handleConfirmDeleteAccount}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Delete my account</Text>
+          <Text style={[styles.buttonText, styles.buttonTextLight]}>Delete my account</Text>
         </Pressable>
         <Pressable
           testID="delete-account-cancel"
@@ -320,16 +321,16 @@ export default function EditProfileScreen({
           onPress={() => setShowDeleteConfirm(false)}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Cancel</Text>
+          <Text style={[styles.buttonText, styles.buttonTextLight]}>Cancel</Text>
         </Pressable>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.label}>Age</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="edit-profile-age"
         style={styles.input}
         keyboardType="number-pad"
@@ -338,7 +339,7 @@ export default function EditProfileScreen({
         accessibilityLabel="Age"
       />
       <Text style={styles.label}>Height (cm)</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="edit-profile-height"
         style={styles.input}
         keyboardType="decimal-pad"
@@ -347,7 +348,7 @@ export default function EditProfileScreen({
         accessibilityLabel="Height in centimeters"
       />
       <Text style={styles.label}>Weight (kg)</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="edit-profile-weight"
         style={styles.input}
         keyboardType="decimal-pad"
@@ -433,40 +434,52 @@ export default function EditProfileScreen({
         onPress={() => setShowDeleteConfirm(true)}
         accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>Delete account</Text>
+        <Text style={[styles.buttonText, styles.buttonTextLight]}>Delete account</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 12 },
-  body: { fontSize: 15, marginBottom: 24 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 6, marginTop: 12 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  content: { paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  muted: { color: colors.muted },
+  title: { fontSize: 26, fontWeight: '900', marginBottom: 12, color: colors.text, letterSpacing: -0.3 },
+  body: { fontSize: 15, marginBottom: 24, color: colors.muted, lineHeight: 21 },
+  label: { fontSize: 12, fontWeight: '800', marginBottom: 8, marginTop: 18, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    color: colors.text,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+  },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,
-    borderColor: '#111',
-    borderRadius: 20,
-    paddingVertical: 8,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    borderRadius: 999,
+    paddingVertical: 9,
     paddingHorizontal: 16,
-    marginRight: 8,
-    marginBottom: 8,
   },
-  chipSelected: { backgroundColor: '#111' },
-  chipText: { color: '#111', fontWeight: '600' },
-  chipTextSelected: { color: '#fff' },
+  chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { color: colors.text, fontWeight: '700' },
+  chipTextSelected: { color: colors.accentInk },
   button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 16,
   },
-  buttonSecondary: { backgroundColor: '#666' },
-  buttonDanger: { backgroundColor: '#b00020' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginTop: 12 },
+  buttonSecondary: { backgroundColor: colors.cardStrong, borderWidth: 1, borderColor: colors.borderStrong },
+  buttonDanger: { backgroundColor: colors.dangerDim, borderWidth: 1, borderColor: 'rgba(255,92,92,0.4)' },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  buttonTextLight: { color: colors.text },
+  error: { color: colors.danger, marginTop: 12, fontWeight: '600' },
 });

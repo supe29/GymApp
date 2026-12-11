@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface DisclaimerScreenProps {
   onAcknowledge: () => void;
@@ -57,27 +58,38 @@ export default function DisclaimerScreen({ onAcknowledge }: DisclaimerScreenProp
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
+  container: { flex: 1, padding: 20, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
   scroll: { flex: 1, marginBottom: 16 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 12 },
-  body: { fontSize: 15, lineHeight: 22, marginBottom: 12 },
-  checkboxRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#111',
-    marginRight: 10,
-  },
-  checkboxChecked: { backgroundColor: '#111' },
-  checkboxLabel: { flex: 1, fontSize: 14 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
+  title: { fontSize: 26, fontWeight: '900', marginBottom: 14, color: colors.text },
+  body: { fontSize: 15, lineHeight: 22, marginBottom: 12, color: colors.muted },
+  checkboxRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  buttonDisabled: { backgroundColor: '#999' },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    marginRight: 12,
+  },
+  checkboxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
+  checkboxLabel: { flex: 1, fontSize: 14, color: colors.text },
+  button: {
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonDisabled: { backgroundColor: colors.cardStrong },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 16 },
 });

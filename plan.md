@@ -90,6 +90,7 @@ Phases 2,4,5,6,7,9,10 ─▶ Phase 11 (Dashboard/Onboarding Assembly)
 Phase 11 ─▶ Phase 12 (Privacy/Security/Safety Hardening)
 Phase 12 ─▶ Phase 13 (Cross-Platform QA & Release Prep)
 Phases 8,10,11 ─▶ Phase 14 (Campaign — Kingdom Reborn)
+Phases 3,5,7 ─▶ Phase 15 (Training Efficiency Rules)
 ```
 
 ---
@@ -567,6 +568,48 @@ Phase 8 (progression suggestions), Phase 10 (coverage, PRs, summary facts), Phas
 
 ---
 
+## Phase 15 — Training Efficiency Rules (stimulus-to-fatigue)
+
+### Goal
+Make generated sessions more efficient. Stimulus should be as high as possible and unneeded fatigue as low as possible, so the target muscle, not grip, the lower back or an already-tired muscle, limits each set. (FR-2.9, FR-2.10, FR-5.6, an updated FR-5.4, and AC-28–AC-30.) Every number comes from fixed rules (AI-1). Progressive overload (rule 7 of the source guidance) already exists in Phase 8 and is unchanged.
+
+### Files to create/modify
+- `/packages/core/src/planning/rules/efficiencyRules.ts` (new, with tests):
+  - `muscleOverlap`, a weighted overlap where a primary muscle counts 1 and a secondary 0.5
+  - `isRedundant` and `loadsLowerBack`
+  - `preferEfficientCandidates`: the lower-back cap is hard in fill passes; avoiding redundancy is soft
+  - `orderSession`, which sorts into order tiers
+  - `ANTAGONIST_PAIRS`, `canSuperset` and `pairAntagonists`
+  - `targetRir`, `supersetLabels` and `formatRir`
+- `/packages/core/src/planning/planGenerator.ts`:
+  - selection goes through `preferEfficientCandidates`
+  - a post-pass orders and pairs exercises
+  - new output fields `targetRirMin/Max`, `supersetGroup` and `provenance.efficiency`
+  - the intensity note states the RIR and the pairing
+- `/packages/core/src/planning/rules/prescriptionRules.ts`: RIR wording removed from the templates, because RIR is now a structured field.
+- `/packages/core/src/planning/rules/restRules.ts`: new `REST_SECONDS` values, at least 120 s for compounds and 60–90 s for isolations, plus `supersetRest`, which is half of the normal rest.
+- `/supabase/migrations/0014_session_exercise_efficiency.sql`: adds nullable `superset_group`, `target_rir_min` and `target_rir_max` on `planned_session_exercises`. The existing RLS covers them.
+- `/packages/api-client/src/plans.ts` and `types/database.ts`: write and read the new columns. They are optional on `PersistedPrescribedExercise`, so older plan versions still render.
+- `/apps/app/features/plan/WorkoutPlanScreen.tsx`: a superset header, A1/A2 tags and the RIR on each row.
+- `/apps/app/features/workout-session/SessionScreen.tsx` and `SetLogger.tsx`: the superset chip, RIR in the target, "Up next" alternation with scroll, half rest while alternating, and straight sets after a skip or for merged sessions.
+
+### Tests
+- Unit (core):
+  - the overlap and the guide's interference table (bench + chin-up yes; chin-up + pulldown, deadlift + bent-over row and bench + dips no)
+  - tier order, pairing preference, determinism and the RIR ranges
+  - generator-level ordering, no redundant picks, the lower-back cap, adjacent pairs, core finishers last and unpaired, and RIR in the note
+  - rest bounds and the superset rest
+- DB: migration 0014 applies, and the new columns and checks exist.
+- App: the plan screen's superset header and RIR; in the session, A1 → A2 → A1 "Up next", half rest, and a skip falling back to straight sets with full rest.
+
+### Acceptance criteria
+AC-28–AC-30 pass on web, iOS and Android. Plans written before migration 0014 render unchanged. The new behaviour applies when a plan is generated or regenerated (DR-5).
+
+### Dependencies
+Phase 5 (generator), Phase 7 (session screen and rest timer), Phase 3 (muscle and mechanic tags).
+
+---
+
 ## Cross-Cutting Risks
 
 - **R-1 (3D asset dependency)**: The muscle-model mesh is a licensed or commissioned external asset; delivery delay or licensing issues directly block Phase 4 and everything downstream of it (plan browsing, exercise detail views). Mitigated by Phase 0.5's go/no-go gate, which surfaces licensing problems before Phase 4 implementation starts rather than mid-build.
@@ -636,11 +679,14 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-8.1–8.3 | Phase 10 | |
 | FR-8.4 (post-session summary) | Phase 10 (summary facts in `packages/core/src/progress/sessionSummary.ts`), Phase 11 (summary screen) | Added after Phase 11; shown after every session. |
 | FR-8.5 (per-day body progress) | Phase 10 (`packages/core/src/progress/muscleCoverage.ts`), Phase 4 (`regionIntensity` heatmap and `regionLabels` on-model numbers props in `packages/three-model`, parity-tested), Phase 11 (`BodyProgressScreen`, the Progress tab's first screen) | Added after Phase 13; brings the training-volume heatmap into V1 scope (intent.md), but not recovery modelling. |
+| FR-8.6 (weekly body progress) | Phase 10 (reuses `muscleCoverage.ts`), Phase 11 (`BodyProgressScreen` Day/Week toggle, `bodyProgressData.loadWeekCoverage`) | Added after Phase 15; the week's target is the sum of each day's FR-8.5 target. |
 | FR-9.1 | Phase 2 | |
 | FR-9.2 (password reset) | Phase 2 | Test coverage added this revision. |
 | FR-9.3 | Phase 2 (stub), Phase 12 (complete) | |
 | FR-9.4 (no guest mode) | Phase 2 | Test coverage added this revision. |
 | FR-10.1–10.10 (Campaign) | Phase 14 | OQ-15/OQ-16 resolved. |
+| FR-2.9 (efficient order and selection, RIR), FR-2.10 (supersets) | Phase 15 (`packages/core/src/planning/rules/efficiencyRules.ts`, `planGenerator.ts`, migration 0014, Plan screen) | Added after Phase 14. |
+| FR-5.6 (superset session flow); FR-5.4 rest values updated | Phase 15 (`restRules.ts` `supersetRest`, `SessionScreen.tsx`, `SetLogger.tsx`) | FR-5.4 itself is still owned by Phase 7. |
 
 ### Non-Functional Requirements (NFR)
 
@@ -727,7 +773,9 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | AC-18, AC-19 | Phase 5 (day planner, generator), Phase 11 (Plan screen editor) |
 | AC-21, AC-22 | Phase 5 (month schedule logic), Phase 11 (Plan screen week/month views) |
 | AC-20 | Phase 10 (coverage logic), Phase 11 (Body progress screen) |
+| AC-31 | Phase 11 (Body progress screen, week mode) |
 | AC-23–AC-27 | Phase 14 |
+| AC-28–AC-30 | Phase 15 |
 
 ## Previously Unowned Requirements (Now Addressed in This Revision)
 

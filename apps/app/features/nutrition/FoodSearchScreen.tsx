@@ -1,6 +1,7 @@
 import { searchFoodItems, type GymSupabaseClient, type PersistedFoodItem } from 'api-client';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface FoodSearchScreenProps {
   client: GymSupabaseClient;
@@ -34,7 +35,7 @@ export default function FoodSearchScreen({ client, onSelectFood, onCancel }: Foo
     <View style={styles.container} testID="food-search-screen">
       <Text style={styles.title}>Search food</Text>
       <View style={styles.searchRow}>
-        <TextInput
+        <TextInput placeholderTextColor={placeholderColor}
           testID="food-search-input"
           style={styles.input}
           value={query}
@@ -62,7 +63,7 @@ export default function FoodSearchScreen({ client, onSelectFood, onCancel }: Foo
       ) : null}
 
       {searched && !error && results.length === 0 ? (
-        <Text testID="food-search-empty">No foods found for &quot;{query}&quot;.</Text>
+        <Text testID="food-search-empty" style={styles.muted}>No foods found for &quot;{query}&quot;.</Text>
       ) : null}
 
       <FlatList
@@ -97,17 +98,19 @@ export default function FoodSearchScreen({ client, onSelectFood, onCancel }: Foo
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  attribution: { fontSize: 11, color: '#777', marginTop: 8 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 12 },
-  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  input: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10 },
-  searchButton: { backgroundColor: '#111', borderRadius: 8, paddingHorizontal: 16, justifyContent: 'center' },
-  searchButtonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginBottom: 8 },
-  resultRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  resultName: { fontSize: 15, fontWeight: '600' },
-  resultMeta: { fontSize: 13, color: '#666' },
-  cancelButton: { marginTop: 12, alignItems: 'center' },
-  cancelButtonText: { color: '#666' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 14, color: colors.text },
+  error: { color: colors.danger, marginBottom: 8, fontWeight: '600' },
+  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  cancelButtonText: { color: colors.muted, fontWeight: '700' },
+
+  attribution: { fontSize: 11, color: colors.faint, marginTop: 10 },
+  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  input: { flex: 1, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: 'rgba(0,0,0,0.3)', color: colors.text, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
+  searchButton: { backgroundColor: colors.accent, borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center' },
+  searchButtonText: { color: colors.accentInk, fontWeight: '800' },
+  resultRow: { paddingVertical: 14, paddingHorizontal: 14, marginBottom: 8, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  resultName: { fontSize: 15, fontWeight: '700', color: colors.text },
+  resultMeta: { fontSize: 13, color: colors.muted, marginTop: 2 },
 });

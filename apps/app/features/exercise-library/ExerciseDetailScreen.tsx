@@ -1,5 +1,6 @@
 import type { ExerciseWithTags } from 'core';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface ExerciseDetailScreenProps {
   exercise: ExerciseWithTags;
@@ -31,7 +32,7 @@ export default function ExerciseDetailScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Primary muscles</Text>
-        <Text testID="exercise-detail-primary-muscles">
+        <Text testID="exercise-detail-primary-muscles" style={styles.muted}>
           {exercise.primaryMuscleKeys.length > 0
             ? exercise.primaryMuscleKeys.map((k) => label(k, muscleDisplayNames)).join(', ')
             : '—'}
@@ -40,7 +41,7 @@ export default function ExerciseDetailScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Secondary muscles</Text>
-        <Text testID="exercise-detail-secondary-muscles">
+        <Text testID="exercise-detail-secondary-muscles" style={styles.muted}>
           {exercise.secondaryMuscleKeys.length > 0
             ? exercise.secondaryMuscleKeys.map((k) => label(k, muscleDisplayNames)).join(', ')
             : '—'}
@@ -49,7 +50,7 @@ export default function ExerciseDetailScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Equipment needed</Text>
-        <Text testID="exercise-detail-equipment">
+        <Text testID="exercise-detail-equipment" style={styles.muted}>
           {exercise.requiredEquipmentKeys.length > 0
             ? exercise.requiredEquipmentKeys.map((k) => label(k, equipmentDisplayNames)).join(', ')
             : 'None (bodyweight)'}
@@ -59,7 +60,7 @@ export default function ExerciseDetailScreen({
       {exercise.instructions ? (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Instructions</Text>
-          <Text testID="exercise-detail-instructions">{exercise.instructions}</Text>
+          <Text testID="exercise-detail-instructions" style={styles.muted}>{exercise.instructions}</Text>
         </View>
       ) : null}
     </ScrollView>
@@ -67,9 +68,22 @@ export default function ExerciseDetailScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 22, fontWeight: '600', marginBottom: 4 },
-  difficulty: { color: '#666', marginBottom: 16, textTransform: 'capitalize' },
-  section: { marginBottom: 16 },
-  sectionTitle: { fontWeight: '600', marginBottom: 4 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.text, fontSize: 14, lineHeight: 21, textTransform: 'capitalize' },
+  title: { fontSize: 26, fontWeight: '900', marginBottom: 8, color: colors.text },
+  difficulty: {
+    alignSelf: 'flex-start',
+    color: colors.accent,
+    backgroundColor: colors.accentDim,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    overflow: 'hidden',
+    fontWeight: '700',
+    fontSize: 12,
+    marginBottom: 18,
+    textTransform: 'capitalize',
+  },
+  section: { marginBottom: 12, padding: 16, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  sectionTitle: { fontWeight: '800', marginBottom: 6, color: colors.muted, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.2 },
 });

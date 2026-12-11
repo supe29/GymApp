@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { getSupabaseClient } from '../lib/supabaseClient';
+import { colors } from '../theme/theme';
 
 export interface AuthGateProps {
   client?: GymSupabaseClient;
@@ -49,7 +50,7 @@ export default function AuthGate({
   if (hasSession === undefined) {
     return (
       <View style={styles.container}>
-        <Text testID="auth-gate-loading">Loading...</Text>
+        <Text testID="auth-gate-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -62,5 +63,6 @@ export default function AuthGate({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  muted: { color: colors.muted, fontWeight: '600' },
 });

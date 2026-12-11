@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import RegeneratePlanPrompt from './RegeneratePlanPrompt';
+import { colors } from '../../theme/theme';
 
 export interface NutritionTargetsScreenProps {
   client?: GymSupabaseClient;
@@ -109,7 +110,7 @@ export default function NutritionTargetsScreen({
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="nutrition-loading">Loading...</Text>
+        <Text testID="nutrition-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -205,26 +206,53 @@ export default function NutritionTargetsScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 4 },
-  versionBadge: { fontSize: 13, color: '#666', marginBottom: 16 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 28, fontWeight: '900', marginBottom: 6, color: colors.text, letterSpacing: -0.4 },
+  versionBadge: {
+    alignSelf: 'flex-start',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.accent,
+    backgroundColor: colors.accentDim,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    overflow: 'hidden',
+    marginBottom: 18,
+  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  label: { fontSize: 14, fontWeight: '600' },
-  value: { fontSize: 14 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
     alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    marginBottom: 10,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  label: { fontSize: 14, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  value: { fontSize: 22, fontWeight: '900', color: colors.text, fontVariant: ['tabular-nums'] },
+  button: {
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 16,
   },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginTop: 12 },
-  warning: { color: '#8a5a00', backgroundColor: '#fff3cd', padding: 10, borderRadius: 6, marginTop: 12 },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  error: { color: colors.danger, marginTop: 12, fontWeight: '600' },
+  warning: {
+    color: colors.warn,
+    backgroundColor: colors.warnDim,
+    borderWidth: 1,
+    borderColor: 'rgba(255,181,71,0.3)',
+    padding: 12,
+    borderRadius: 14,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
 });

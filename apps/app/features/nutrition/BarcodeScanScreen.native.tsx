@@ -11,6 +11,7 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface BarcodeScanScreenProps {
   onBarcodeScanned: (barcode: string) => void;
@@ -33,7 +34,7 @@ export default function BarcodeScanScreen({ onBarcodeScanned, onManualEntry }: B
   if (!permission) {
     return (
       <View style={styles.container} testID="barcode-scan-screen-native">
-        <Text testID="barcode-scan-checking">Checking camera availability…</Text>
+        <Text testID="barcode-scan-checking" style={styles.message}>Checking camera availability…</Text>
       </View>
     );
   }
@@ -64,7 +65,7 @@ export default function BarcodeScanScreen({ onBarcodeScanned, onManualEntry }: B
         barcodeScannerSettings={{ barcodeTypes: ['ean13', 'upc_a', 'upc_e', 'code128'] }}
         onBarcodeScanned={handleScanned}
       />
-      <Text testID="barcode-scan-scanning-message">Point your camera at a barcode…</Text>
+      <Text testID="barcode-scan-scanning-message" style={styles.message}>Point your camera at a barcode…</Text>
       <Pressable testID="barcode-scan-manual-entry-button" style={styles.button} onPress={onManualEntry} accessibilityRole="button">
         <Text style={styles.buttonText}>Enter barcode manually instead</Text>
       </Pressable>
@@ -73,9 +74,9 @@ export default function BarcodeScanScreen({ onBarcodeScanned, onManualEntry }: B
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, alignItems: 'center' },
-  camera: { width: '100%', height: 300, borderRadius: 8 },
-  message: { textAlign: 'center', marginBottom: 16 },
-  button: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center', marginTop: 16 },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  container: { flex: 1, padding: 24, alignItems: 'center', backgroundColor: colors.bg },
+  camera: { width: '100%', height: 300, borderRadius: 20, overflow: 'hidden', borderWidth: 2, borderColor: 'rgba(198,255,61,0.4)' },
+  message: { textAlign: 'center', marginBottom: 16, color: colors.muted, fontSize: 14 },
+  button: { backgroundColor: colors.accent, borderRadius: 16, height: 52, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
 });

@@ -39,11 +39,15 @@ function fakeGeneratedPlan(): GeneratedPlan {
             targetRepsMax: 12,
             targetWeightKg: null,
             intensityNote: 'Moderate resistance.',
+            targetRirMin: 1,
+            targetRirMax: 2,
+            supersetGroup: 1,
             provenance: {
               splitRuleId: 'split-02',
               prescriptionRuleKey: 'general_fitness:beginner',
               sessionCompositionKey: 'full_body:beginner',
               muscleGroupTargeted: 'quadriceps',
+              efficiency: { orderTier: 1 },
               difficultyGate: {
                 exercise: {
                   id: 'ex-1',
@@ -111,6 +115,13 @@ describe('createWorkoutPlan (FR-2.1/DR-5)', () => {
     expect(planBuilder.insert).toHaveBeenCalledWith({ user_id: 'user-1', split_type: 'full_body' });
     expect(result.error).toBeNull();
     expect(result.data?.sessions[0].exercises[0].exerciseName).toBe('Squat');
+    // FR-2.9/FR-2.10: superset and RIR are persisted; a pre-0014 row (no columns) reads back as null.
+    expect((exercisesBuilder.insert as jest.Mock).mock.calls[0][0][0]).toMatchObject({
+      superset_group: 1,
+      target_rir_min: 1,
+      target_rir_max: 2,
+    });
+    expect(result.data?.sessions[0].exercises[0].supersetGroup).toBeNull();
   });
 
   test('never passes plan_version on insert', async () => {
@@ -215,6 +226,8 @@ describe('getCurrentPlan (FR-2.4)', () => {
 
     expect(result.data?.planVersion).toBe(1);
     expect(result.data?.sessions[0].exercises[0].exerciseName).toBe('Squat');
+    // FR-2.9/FR-2.10: a row written before migration 0014 reads back as straight sets.
+    expect(result.data?.sessions[0].exercises[0].supersetGroup).toBeNull();
   });
 });
 

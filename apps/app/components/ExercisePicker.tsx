@@ -24,7 +24,7 @@ function muscleLine(exercise: ExerciseWithTags): string {
  * the muscles it works. Filters live as the user types (the list is
  * already on the device).
  */
-export default function ExercisePicker({ exercises, onSelect, testIDPrefix, autoFocus, limit = 30, variant = 'light' }: ExercisePickerProps) {
+export default function ExercisePicker({ exercises, onSelect, testIDPrefix, autoFocus, limit = 30, variant = 'dark' }: ExercisePickerProps) {
   const dark = variant === 'dark';
   const [query, setQuery] = useState('');
   const { results, total } = useMemo(() => searchExercises(exercises, query, { limit }), [exercises, query, limit]);

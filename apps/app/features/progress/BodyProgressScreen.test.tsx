@@ -19,7 +19,7 @@ const fakeClient = {} as never;
 // Wednesday 11 Nov 2026, 15:00 local.
 const now = () => new Date(2026, 10, 11, 15, 0, 0);
 
-function session(id: string, plannedSessionId: string | null, exerciseSets: Record<string, number>) {
+function session(id: string, plannedSessionId: string | null, exerciseSets: Record<string, number>, startedAt = '2026-11-11T09:00:00.000Z') {
   return {
     session: {
       id,
@@ -27,7 +27,7 @@ function session(id: string, plannedSessionId: string | null, exerciseSets: Reco
       plannedSessionId,
       workoutPlanId: plannedSessionId ? 'plan-1' : null,
       status: 'completed',
-      startedAt: '2026-11-11T09:00:00.000Z',
+      startedAt,
       completedAt: '2026-11-11T10:00:00.000Z',
     },
     exerciseNames: {},
@@ -157,5 +157,67 @@ describe('BodyProgressScreen (FR-8.5/AC-20)', () => {
     const { getByTestId } = render(<BodyProgressScreen client={fakeClient} userId="user-1" now={now} />);
 
     await waitFor(() => expect(getByTestId('body-progress-error').props.children).toBe('Network down'));
+  });
+});
+
+describe('BodyProgressScreen week mode (FR-8.6/AC-31)', () => {
+  const pushDay = {
+    data: { id: 'push-day', workoutPlanId: 'plan-1', dayOrder: 1, name: 'Push', exercises: [prescribed('bench', 4), prescribed('pushdown', 3)] },
+    error: null,
+  };
+  const monday = new Date(2026, 10, 9, 10).toISOString();
+  const wednesday = new Date(2026, 10, 11, 10).toISOString();
+
+  test('AC-31: sums each day target against the week logged work, with a per-day strip', async () => {
+    mockedApiClient.getWorkoutSessionsForDay.mockImplementation(async (_c, _u, startIso) =>
+      new Date(startIso).getTime() === new Date(2026, 10, 9).getTime()
+        ? { data: [session('s1', 'push-day', { bench: 4 }, monday), session('s2', 'push-day', { bench: 2 }, wednesday)], error: null }
+        : { data: [], error: null },
+    );
+    mockedApiClient.getPlannedSessionById.mockResolvedValue(pushDay as never);
+
+    const { getByTestId } = render(<BodyProgressScreen client={fakeClient} userId="user-1" now={now} />);
+    await waitFor(() => expect(getByTestId('body-progress-headline')).toBeTruthy());
+
+    fireEvent.press(getByTestId('body-progress-mode-week'));
+    expect(getByTestId('body-progress-date').props.children).toBe('This week');
+    // planned: 2 x (chest 4, triceps 5) = 18; done: chest 6, triceps 3 = 9 -> 50%
+    await waitFor(() => expect(getByTestId('body-progress-headline').props.children).toBe("50% of this week's planned work done"));
+    expect(getByTestId('body-progress-muscle-chest-detail').props.children).toBe('6 / 8 sets · 2 left');
+    expect(getByTestId('body-progress-week-day-2026-11-09-value').props.children).toBe('67%');
+    expect(getByTestId('body-progress-week-day-2026-11-11-value').props.children).toBe('33%');
+    expect(getByTestId('body-progress-week-day-2026-11-10-value').props.children).toBe('rest');
+
+    const weekCall = mockedApiClient.getWorkoutSessionsForDay.mock.calls.at(-1)!;
+    expect(new Date(weekCall[2]).getTime()).toBe(new Date(2026, 10, 9).getTime());
+    expect(new Date(weekCall[3]).getTime()).toBe(new Date(2026, 10, 16).getTime());
+
+    fireEvent.press(getByTestId('body-progress-week-day-2026-11-09'));
+    await waitFor(() => expect(getByTestId('body-progress-date').props.children).not.toBe('This week'));
+    expect(getByTestId('body-progress-mode-day').props.accessibilityState.selected).toBe(true);
+    const dayCall = mockedApiClient.getWorkoutSessionsForDay.mock.calls.at(-1)!;
+    expect(new Date(dayCall[2]).getTime()).toBe(new Date(2026, 10, 9).getTime());
+  });
+
+  test('steps back a week and cannot go past this week', async () => {
+    mockedApiClient.getWorkoutSessionsForDay.mockResolvedValue({ data: [], error: null });
+
+    const { getByTestId } = render(<BodyProgressScreen client={fakeClient} userId="user-1" now={now} />);
+    fireEvent.press(getByTestId('body-progress-mode-week'));
+    await waitFor(() => expect(getByTestId('body-progress-headline').props.children).toBe('Nothing planned this week.'));
+
+    fireEvent.press(getByTestId('body-progress-next-week'));
+    expect(getByTestId('body-progress-date').props.children).toBe('This week');
+
+    fireEvent.press(getByTestId('body-progress-prev-week'));
+    await waitFor(() => expect(getByTestId('body-progress-date').props.children).toBe('Last week'));
+    await waitFor(() => expect(getByTestId('body-progress-headline').props.children).toBe('Nothing planned or logged this week.'));
+    const [, , startIso] = mockedApiClient.getWorkoutSessionsForDay.mock.calls.at(-1)!;
+    expect(new Date(startIso).getTime()).toBe(new Date(2026, 10, 2).getTime());
+
+    fireEvent.press(getByTestId('body-progress-mode-day'));
+    await waitFor(() => expect(getByTestId('body-progress-prev-day')).toBeTruthy());
+    const [, , dayStart] = mockedApiClient.getWorkoutSessionsForDay.mock.calls.at(-1)!;
+    expect(new Date(dayStart).getTime()).toBe(new Date(2026, 10, 2).getTime());
   });
 });

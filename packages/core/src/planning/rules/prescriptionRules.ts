@@ -34,7 +34,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 4,
     targetRepsMin: 4,
     targetRepsMax: 6,
-    intensityNoteTemplate: 'Use a challenging {equipmentKind} load for the rep range; leave 1-2 reps in reserve.',
+    intensityNoteTemplate: 'Use a challenging {equipmentKind} load for the rep range.',
   },
   {
     goal: 'strength',
@@ -42,7 +42,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 5,
     targetRepsMin: 3,
     targetRepsMax: 5,
-    intensityNoteTemplate: 'Near-maximal {equipmentKind} effort for the rep range; leave 0-1 reps in reserve.',
+    intensityNoteTemplate: 'Near-maximal {equipmentKind} effort for the rep range.',
   },
   // muscle_gain
   {
@@ -59,7 +59,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 4,
     targetRepsMin: 8,
     targetRepsMax: 12,
-    intensityNoteTemplate: 'Moderate-to-heavy {equipmentKind} resistance; leave 1-2 reps in reserve.',
+    intensityNoteTemplate: 'Moderate-to-heavy {equipmentKind} resistance.',
   },
   {
     goal: 'muscle_gain',
@@ -67,7 +67,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 4,
     targetRepsMin: 6,
     targetRepsMax: 10,
-    intensityNoteTemplate: 'Heavy {equipmentKind} resistance; leave 0-2 reps in reserve, vary rep range by session.',
+    intensityNoteTemplate: 'Heavy {equipmentKind} resistance; vary the rep range by session.',
   },
   // fat_loss
   {
@@ -84,7 +84,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 3,
     targetRepsMin: 10,
     targetRepsMax: 15,
-    intensityNoteTemplate: 'Moderate {equipmentKind} resistance with shorter rest between sets.',
+    intensityNoteTemplate: 'Moderate {equipmentKind} resistance; supersets keep the session moving.',
   },
   {
     goal: 'fat_loss',
@@ -92,7 +92,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 4,
     targetRepsMin: 12,
     targetRepsMax: 15,
-    intensityNoteTemplate: 'Moderate {equipmentKind} resistance, higher volume, minimal rest between sets.',
+    intensityNoteTemplate: 'Moderate {equipmentKind} resistance, higher volume; supersets keep the session moving.',
   },
   // general_fitness
   {
@@ -109,7 +109,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 3,
     targetRepsMin: 10,
     targetRepsMax: 12,
-    intensityNoteTemplate: 'Moderate {equipmentKind} resistance; leave 2-3 reps in reserve.',
+    intensityNoteTemplate: 'Moderate {equipmentKind} resistance.',
   },
   {
     goal: 'general_fitness',
@@ -117,7 +117,7 @@ export const PRESCRIPTION_RULES: PrescriptionRule[] = [
     targetSets: 3,
     targetRepsMin: 10,
     targetRepsMax: 12,
-    intensityNoteTemplate: 'Moderate-to-challenging {equipmentKind} resistance; leave 1-2 reps in reserve.',
+    intensityNoteTemplate: 'Moderate-to-challenging {equipmentKind} resistance.',
   },
 ];
 

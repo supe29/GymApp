@@ -51,7 +51,7 @@ export default function NumberStepper({
   unit,
   placeholder = '0',
   testID,
-  variant = 'light',
+  variant = 'dark',
   onStep,
 }: NumberStepperProps) {
   const dark = variant === 'dark';

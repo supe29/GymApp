@@ -14,6 +14,7 @@ import { BodyModel, DemoFigure, type BodyModelHandle, type ModelSide } from 'thr
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import MuscleListFallback from './MuscleListFallback';
 import { DEMO_MODEL_CREDIT, demoForExercise, demoNoteText } from '../exercise-demo/prototypeDemoClips';
+import { colors } from '../../theme/theme';
 
 /** Match the 3D model's highlight colors (packages/three-model shared/BodyModelScene.tsx). */
 const PRIMARY_MUSCLE_COLOR = '#e0442f';
@@ -230,7 +231,7 @@ export default function MuscleExplorerScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: activeExercise?.id === item.id }}
               >
-                <Text>{item.name}</Text>
+                <Text style={styles.muted}>{item.name}</Text>
               </Pressable>
             )}
             ListEmptyComponent={
@@ -246,49 +247,51 @@ export default function MuscleExplorerScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  muted: { color: colors.text },
   toggleRow: { flexDirection: 'row', padding: 12, gap: 8 },
   toggleButton: {
     borderWidth: 1,
-    borderColor: '#111',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    marginRight: 8,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    marginRight: 4,
   },
-  toggleButtonActive: { backgroundColor: '#111' },
-  toggleText: { fontWeight: '600', color: '#111' },
-  toggleTextActive: { color: '#fff' },
-  viewArea: { flex: 1, minHeight: 240 },
+  toggleButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  toggleText: { fontWeight: '800', color: colors.text },
+  toggleTextActive: { color: colors.accentInk },
+  viewArea: { flex: 1, minHeight: 240, marginHorizontal: 12, borderRadius: 24, overflow: 'hidden', backgroundColor: '#161a20', borderWidth: 1, borderColor: colors.border },
   models: { flex: 1 },
   modelsSideBySide: { flexDirection: 'row' },
   modelPane: { flex: 1, position: 'relative' },
-  demoTitle: { position: 'absolute', top: 12, left: 12, right: 90, fontWeight: '600', color: '#111' },
+  demoTitle: { position: 'absolute', top: 14, left: 14, right: 90, fontWeight: '800', color: colors.text },
   demoPause: { position: 'absolute', top: 8, right: 8 },
-  demoNote: { position: 'absolute', bottom: 4, left: 8, right: 8, color: '#444', fontSize: 11, textAlign: 'center' },
-  viewControls: { position: 'absolute', top: 8, right: 8, alignItems: 'flex-end', gap: 8 },
-  sideToggle: { flexDirection: 'row', borderWidth: 1, borderColor: '#111', borderRadius: 8, overflow: 'hidden' },
-  sideButton: { paddingVertical: 6, paddingHorizontal: 12, backgroundColor: '#fff' },
-  sideButtonActive: { backgroundColor: '#111' },
-  sideButtonText: { fontWeight: '600', color: '#111' },
+  demoNote: { position: 'absolute', bottom: 6, left: 8, right: 8, color: colors.muted, fontSize: 11, textAlign: 'center' },
+  viewControls: { position: 'absolute', top: 10, right: 10, alignItems: 'flex-end', gap: 8 },
+  sideToggle: { flexDirection: 'row', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(11,13,16,0.7)' },
+  sideButton: { paddingVertical: 7, paddingHorizontal: 14, backgroundColor: 'transparent' },
+  sideButtonActive: { backgroundColor: colors.accent },
+  sideButtonText: { fontWeight: '800', color: colors.text },
   viewNote: {
-    paddingVertical: 6,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  viewNoteText: { color: '#444', fontSize: 13 },
+  viewNoteText: { color: colors.muted, fontSize: 13 },
   legendSwatch: { width: 12, height: 12, borderRadius: 3 },
-  modelCredit: { position: 'absolute', bottom: 4, left: 8, right: 8, color: '#777', fontSize: 10 },
+  modelCredit: { position: 'absolute', bottom: 6, left: 10, right: 10, color: colors.faint, fontSize: 10 },
   resetButton: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    backgroundColor: colors.accent,
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
   },
   resultsArea: { flex: 1, padding: 12 },
-  resultsTitle: { fontWeight: '600', marginBottom: 8 },
-  exerciseRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  empty: { padding: 16, textAlign: 'center', color: '#666' },
+  resultsTitle: { fontWeight: '800', marginBottom: 10, color: colors.text, fontSize: 16 },
+  exerciseRow: { paddingVertical: 14, paddingHorizontal: 14, marginBottom: 8, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  empty: { padding: 16, textAlign: 'center', color: colors.muted },
 });

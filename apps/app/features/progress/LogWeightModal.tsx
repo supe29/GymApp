@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import NumberStepper from '../../components/NumberStepper';
+import { colors } from '../../theme/theme';
 
 export interface LogWeightModalProps {
   unitPreference: UnitPreference;
@@ -58,11 +59,12 @@ export default function LogWeightModal({ unitPreference, initialWeightKg, onSubm
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 16 },
-  stepperRow: { flexDirection: 'row', justifyContent: 'center' },
-  submitButton: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center', marginTop: 20 },
-  submitButtonText: { color: '#fff', fontWeight: '600' },
-  cancelButton: { marginTop: 12, alignItems: 'center' },
-  cancelButtonText: { color: '#666' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 20, color: colors.text },
+  stepperRow: { flexDirection: 'row', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingVertical: 18 },
+  submitButton: { backgroundColor: colors.accent, borderRadius: 16, height: 54, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  submitButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  cancelButtonText: { color: colors.muted, fontWeight: '700' },
 });

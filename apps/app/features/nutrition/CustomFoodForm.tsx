@@ -1,6 +1,7 @@
 import { createCustomFoodItem, type GymSupabaseClient, type PersistedFoodItem } from 'api-client';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface CustomFoodFormProps {
   client: GymSupabaseClient;
@@ -58,7 +59,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       ) : null}
 
       <Text style={styles.label}>Name</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-name"
         style={styles.input}
         value={name}
@@ -68,7 +69,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       />
 
       <Text style={styles.label}>Portion</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-portion"
         style={styles.input}
         value={portionDescription}
@@ -78,7 +79,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       />
 
       <Text style={styles.label}>Calories</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-calories"
         style={styles.input}
         value={calories}
@@ -88,7 +89,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       />
 
       <Text style={styles.label}>Protein (g)</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-protein"
         style={styles.input}
         value={protein}
@@ -98,7 +99,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       />
 
       <Text style={styles.label}>Carbs (g)</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-carbs"
         style={styles.input}
         value={carbs}
@@ -108,7 +109,7 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
       />
 
       <Text style={styles.label}>Fat (g)</Text>
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="custom-food-fat"
         style={styles.input}
         value={fat}
@@ -134,13 +135,24 @@ export default function CustomFoodForm({ client, userId, onCreated, onCancel }: 
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 12 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 8, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10 },
-  error: { color: '#b00020', marginBottom: 8 },
-  submitButton: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center', marginTop: 16 },
-  submitButtonText: { color: '#fff', fontWeight: '600' },
-  cancelButton: { marginTop: 12, alignItems: 'center' },
-  cancelButtonText: { color: '#666' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 14, color: colors.text },
+  error: { color: colors.danger, marginBottom: 8, fontWeight: '600' },
+  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  cancelButtonText: { color: colors.muted, fontWeight: '700' },
+
+  label: { fontSize: 12, fontWeight: '800', marginTop: 12, marginBottom: 6, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    color: colors.text,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+  },
+  submitButton: { backgroundColor: colors.accent, borderRadius: 16, height: 54, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  submitButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
 });

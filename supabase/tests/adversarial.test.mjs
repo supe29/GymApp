@@ -60,7 +60,7 @@ after(async () => {
 // ---------------------------------------------------------------------
 
 describe('migration apply', () => {
-  test('all 13 migrations apply in order and produce the expected schema', async () => {
+  test('all 14 migrations apply in order and produce the expected schema', async () => {
     const { rows } = await asSuperuser(
       db,
       `select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
@@ -93,6 +93,32 @@ describe('migration apply', () => {
     }
   });
 
+  test('0014: planned_session_exercises has nullable superset/RIR columns with sane checks (FR-2.9/FR-2.10)', async () => {
+    const { rows } = await asSuperuser(
+      db,
+      `select column_name, is_nullable from information_schema.columns
+        where table_schema = 'public' and table_name = 'planned_session_exercises'
+          and column_name in ('superset_group', 'target_rir_min', 'target_rir_max')
+        order by column_name`,
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.column_name, r.is_nullable]),
+      [
+        ['superset_group', 'YES'],
+        ['target_rir_max', 'YES'],
+        ['target_rir_min', 'YES'],
+      ],
+    );
+    const { rows: checks } = await asSuperuser(
+      db,
+      `select pg_get_constraintdef(oid) as def from pg_constraint
+        where conrelid = 'public.planned_session_exercises'::regclass and contype = 'c'`,
+    );
+    const defs = checks.map((c) => c.def).join('\n');
+    assert.match(defs, /superset_group > 0/);
+    assert.match(defs, /target_rir_max >= target_rir_min/);
+  });
+
   test('migrations are repeatable from a clean state (reset-equivalent)', async () => {
     // Supabase's migration workflow is forward-apply + `db reset` (replay
     // from scratch) rather than per-migration down-scripts, which this
@@ -105,7 +131,7 @@ describe('migration apply', () => {
       second.db,
       `select count(*)::int as n from information_schema.tables where table_schema = 'public'`,
     );
-    assert.equal(second.applied.length, 13);
+    assert.equal(second.applied.length, 14);
     assert.ok(rows[0].n >= 18);
     await second.db.close();
   });

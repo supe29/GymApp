@@ -6,7 +6,17 @@ import { BodyModel, type BodyModelHandle, type ModelSide } from 'three-model';
 
 import { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
-import { addLocalDays, loadDayCoverage, parseLocalDate, type DayCoverageData } from './bodyProgressData';
+import {
+  addLocalDays,
+  loadDayCoverage,
+  loadWeekCoverage,
+  parseLocalDate,
+  weekStartOf,
+  type DayCoverageData,
+  type WeekCoverageData,
+  type WeekDaySummary,
+} from './bodyProgressData';
+import { colors } from '../../theme/theme';
 
 export interface BodyProgressScreenProps {
   client: GymSupabaseClient;
@@ -42,33 +52,59 @@ function dayLabel(date: string, today: string): string {
   return parseLocalDate(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+function weekLabel(weekStart: string, todayWeekStart: string): string {
+  if (weekStart === todayWeekStart) return 'This week';
+  if (weekStart === addLocalDays(todayWeekStart, -7)) return 'Last week';
+  const fmt = (d: string) => parseLocalDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return `${fmt(weekStart)} – ${fmt(addLocalDays(weekStart, 6))}`;
+}
+
+type Mode = 'day' | 'week';
+type Loaded = { mode: 'day'; data: DayCoverageData } | { mode: 'week'; data: WeekCoverageData };
+
 /**
  * FR-8.5/AC-20: for one day, how much of the work planned for each muscle
  * has been done and what is left, shown on the 3D body as a heatmap and as
  * a list (the list is also the non-visual fallback, UX-5 style). Every
  * number comes from core's buildDayMuscleCoverage (AI-1).
+ *
+ * FR-8.6: a Week mode shows the same view for a Monday-to-Sunday week
+ * (the sum of each day's target against everything logged that week),
+ * plus a strip of each day's percent that opens that day.
  */
 export default function BodyProgressScreen({ client, userId, now = () => new Date(), refreshToken = 0 }: BodyProgressScreenProps) {
   const today = localDateString(now());
+  const todayWeekStart = weekStartOf(today);
+  const [mode, setMode] = useState<Mode>('day');
   const [date, setDate] = useState(today);
-  const [data, setData] = useState<DayCoverageData | null>(null);
+  const weekStart = weekStartOf(date);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [side, setSide] = useState<ModelSide>('front');
   const modelRef = useRef<BodyModelHandle>(null);
 
+  // Only the latest request may update state, so a slow earlier load can't overwrite it.
+  const requestRef = useRef(0);
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
-      setData(await loadDayCoverage({ client, userId, date }));
+      const next: Loaded =
+        mode === 'week'
+          ? { mode, data: await loadWeekCoverage({ client, userId, weekStart, today }) }
+          : { mode, data: await loadDayCoverage({ client, userId, date }) };
+      if (request === requestRef.current) setLoaded(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load this day.');
+      if (request === requestRef.current) {
+        setError(e instanceof Error ? e.message : mode === 'week' ? 'Could not load this week.' : 'Could not load this day.');
+      }
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [client, userId, date]);
+  }, [client, userId, mode, date, weekStart, today]);
 
   useEffect(() => {
     load();
@@ -80,16 +116,50 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
     modelRef.current?.showSide(next);
   }
 
-  const coverage = data?.date === date ? data.coverage : null;
+  const isWeek = mode === 'week';
+  const dayData = loaded?.mode === 'day' && !isWeek && loaded.data.date === date ? loaded.data : null;
+  const weekData = loaded?.mode === 'week' && isWeek && loaded.data.weekStart === weekStart ? loaded.data : null;
+  const coverage = (isWeek ? weekData?.coverage : dayData?.coverage) ?? null;
   const hasPlan = coverage !== null && coverage.overallPercent !== null;
   const modelLabels = useMemo(() => (coverage ? modelLabelsFor(coverage.muscles) : null), [coverage]);
-  const label = dayLabel(date, today);
+  const label = isWeek ? weekLabel(weekStart, todayWeekStart) : dayLabel(date, today);
+  const atLatest = isWeek ? weekStart >= todayWeekStart : date >= today;
 
   let headline: string;
   if (!coverage) headline = '';
-  else if (hasPlan) headline = `${coverage.overallPercent}% of ${label === 'Today' ? "today's" : 'the'} planned work done`;
+  else if (isWeek) {
+    const isThisWeek = weekStart === todayWeekStart;
+    if (hasPlan) headline = `${coverage.overallPercent}% of ${isThisWeek ? "this week's" : "the week's"} planned work done`;
+    else if (coverage.muscles.length > 0) headline = 'Nothing planned this week. Here is what you did.';
+    else headline = isThisWeek ? 'Nothing planned this week.' : 'Nothing planned or logged this week.';
+  } else if (hasPlan) headline = `${coverage.overallPercent}% of ${label === 'Today' ? "today's" : 'the'} planned work done`;
   else if (coverage.muscles.length > 0) headline = 'Rest day. Here is what you did.';
   else headline = date === today ? 'Rest day. Nothing planned today.' : 'Rest day. Nothing planned or logged.';
+
+  const plannedSessionNames = (isWeek ? weekData?.plannedSessionNames : dayData?.plannedSessionNames) ?? [];
+  const planLine = isWeek
+    ? `${plannedSessionNames.length} planned ${plannedSessionNames.length === 1 ? 'session' : 'sessions'} · ${weekData?.loggedSessionCount ?? 0} logged`
+    : `Plan: ${plannedSessionNames.join(' + ')}`;
+
+  function step(direction: -1 | 1) {
+    const days = isWeek ? 7 * direction : direction;
+    setDate((d) => {
+      const next = addLocalDays(d, days);
+      return next > today ? today : next;
+    });
+  }
+
+  function switchMode(next: Mode) {
+    if (next === mode) return;
+    // Day mode opens today when it is in the shown week, else that week's Monday.
+    if (next === 'day') setDate(weekStart === todayWeekStart ? today : weekStart);
+    setMode(next);
+  }
+
+  function openDay(day: string) {
+    setDate(day);
+    setMode('day');
+  }
 
   const targeted = coverage?.muscles.filter((m) => !m.extra) ?? [];
   const extras = coverage?.muscles.filter((m) => m.extra) ?? [];
@@ -97,12 +167,27 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
 
   return (
     <ScrollView style={styles.container} testID="body-progress-screen">
+      <View style={styles.modeRow} accessibilityRole="tablist">
+        {(['day', 'week'] as const).map((m) => (
+          <Pressable
+            key={m}
+            testID={`body-progress-mode-${m}`}
+            onPress={() => switchMode(m)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === m }}
+            style={[styles.modeButton, mode === m && styles.modeButtonActive]}
+          >
+            <Text style={[styles.modeText, mode === m && styles.modeTextActive]}>{m === 'day' ? 'Day' : 'Week'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <View style={styles.dateRow}>
         <Pressable
-          testID="body-progress-prev-day"
-          onPress={() => setDate((d) => addLocalDays(d, -1))}
+          testID={isWeek ? 'body-progress-prev-week' : 'body-progress-prev-day'}
+          onPress={() => step(-1)}
           accessibilityRole="button"
-          accessibilityLabel="Previous day"
+          accessibilityLabel={isWeek ? 'Previous week' : 'Previous day'}
           style={styles.dateButton}
         >
           <Text style={styles.dateArrow}>‹</Text>
@@ -111,13 +196,15 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
           {label}
         </Text>
         <Pressable
-          testID="body-progress-next-day"
-          onPress={() => setDate((d) => (d < today ? addLocalDays(d, 1) : d))}
-          disabled={date >= today}
+          testID={isWeek ? 'body-progress-next-week' : 'body-progress-next-day'}
+          onPress={() => {
+            if (!atLatest) step(1);
+          }}
+          disabled={atLatest}
           accessibilityRole="button"
-          accessibilityLabel="Next day"
-          accessibilityState={{ disabled: date >= today }}
-          style={[styles.dateButton, date >= today && styles.disabled]}
+          accessibilityLabel={isWeek ? 'Next week' : 'Next day'}
+          accessibilityState={{ disabled: atLatest }}
+          style={[styles.dateButton, atLatest && styles.disabled]}
         >
           <Text style={styles.dateArrow}>›</Text>
         </Pressable>
@@ -129,16 +216,14 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
         </Text>
       ) : null}
 
-      {loading && !coverage ? <Text testID="body-progress-loading">Loading...</Text> : null}
+      {loading && !coverage ? <Text testID="body-progress-loading" style={styles.muted}>Loading...</Text> : null}
 
       {coverage ? (
         <>
           <Text testID="body-progress-headline" style={styles.headline}>
             {headline}
           </Text>
-          {data && data.plannedSessionNames.length > 0 ? (
-            <Text style={styles.subtle}>{`Plan: ${data.plannedSessionNames.join(' + ')}`}</Text>
-          ) : null}
+          {plannedSessionNames.length > 0 ? <Text style={styles.subtle}>{planLine}</Text> : null}
           {hasPlan ? (
             <View
               style={styles.overallTrack}
@@ -149,6 +234,8 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
               <View style={[styles.overallFill, { width: `${coverage.overallPercent ?? 0}%` }]} />
             </View>
           ) : null}
+
+          {weekData ? <WeekDayStrip days={weekData.days} today={today} onOpenDay={openDay} /> : null}
 
           {coverage.muscles.length > 0 ? (
             <>
@@ -206,6 +293,37 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
   );
 }
 
+function WeekDayStrip({ days, today, onOpenDay }: { days: WeekDaySummary[]; today: string; onOpenDay: (date: string) => void }) {
+  return (
+    <View testID="body-progress-week-strip" style={styles.strip}>
+      {days.map((d) => {
+        const future = d.date > today;
+        const local = parseLocalDate(d.date);
+        const value = d.overallPercent !== null ? `${d.overallPercent}%` : d.loggedSessionCount > 0 ? '✓' : 'rest';
+        const status =
+          d.overallPercent !== null ? `${d.overallPercent}% done` : d.loggedSessionCount > 0 ? 'unplanned workout' : 'rest day';
+        return (
+          <Pressable
+            key={d.date}
+            testID={`body-progress-week-day-${d.date}`}
+            onPress={() => onOpenDay(d.date)}
+            disabled={future}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: future }}
+            accessibilityLabel={`${local.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${status}`}
+            style={[styles.stripDay, d.date === today && styles.stripToday, future && styles.stripFuture]}
+          >
+            <Text style={styles.stripWeekday}>{local.toLocaleDateString(undefined, { weekday: 'narrow' })}</Text>
+            <Text testID={`body-progress-week-day-${d.date}-value`} style={[styles.stripValue, d.overallPercent !== null && d.overallPercent >= 100 && styles.stripDone]}>
+              {value}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function MuscleRow({ muscle, selected, maxDone }: { muscle: MuscleCoverage; selected: boolean; maxDone?: number }) {
   const fill = muscle.percent !== null ? muscle.percent : maxDone ? (muscle.doneSets / maxDone) * 100 : 0;
   const detail =
@@ -237,35 +355,66 @@ function MuscleRow({ muscle, selected, maxDone }: { muscle: MuscleCoverage; sele
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  dateButton: { paddingHorizontal: 16, paddingVertical: 6 },
-  dateArrow: { fontSize: 24, fontWeight: '600', color: '#111' },
-  dateLabel: { fontSize: 16, fontWeight: '600' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    padding: 4,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    marginBottom: 10,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    padding: 4,
+  },
+  modeButton: { flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center' },
+  modeButtonActive: { backgroundColor: colors.cardStrong },
+  modeText: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  modeTextActive: { color: colors.text },
+  strip: { flexDirection: 'row', gap: 6, marginTop: 4, marginBottom: 8 },
+  stripDay: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  stripToday: { borderColor: colors.borderStrong },
+  stripFuture: { opacity: 0.5 },
+  stripWeekday: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  stripValue: { fontSize: 12, fontWeight: '800', color: colors.text, marginTop: 2, fontVariant: ['tabular-nums'] },
+  stripDone: { color: colors.success },
+  dateButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong },
+  dateArrow: { fontSize: 22, fontWeight: '700', color: colors.text, lineHeight: 24 },
+  dateLabel: { fontSize: 15, fontWeight: '800', color: colors.text },
   disabled: { opacity: 0.3 },
-  error: { color: '#b00020', marginBottom: 12 },
-  headline: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  subtle: { fontSize: 12, color: '#666' },
-  overallTrack: { height: 10, borderRadius: 5, backgroundColor: '#eee', overflow: 'hidden', marginVertical: 10 },
-  overallFill: { height: '100%', backgroundColor: '#e0442f' },
-  body: { height: 360, marginVertical: 8 },
-  modelControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  smallButton: { borderWidth: 1, borderColor: '#111', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6 },
-  smallButtonText: { fontSize: 13, fontWeight: '600' },
+  error: { color: colors.danger, marginBottom: 12, fontWeight: '600' },
+  headline: { fontSize: 24, fontWeight: '900', marginBottom: 4, color: colors.text },
+  subtle: { fontSize: 12, color: colors.muted },
+  overallTrack: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginVertical: 12 },
+  overallFill: { height: '100%', backgroundColor: colors.accent, borderRadius: 5 },
+  body: { height: 360, marginVertical: 8, backgroundColor: '#161a20', borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  modelControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 4 },
+  smallButton: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.cardStrong, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  smallButtonText: { fontSize: 13, fontWeight: '700', color: colors.text },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   legendSwatch: { width: 12, height: 12, borderRadius: 3, marginLeft: 6 },
   legendLow: { backgroundColor: '#d0a7a0' },
   legendHigh: { backgroundColor: '#e0442f' },
-  sectionTitle: { fontSize: 16, fontWeight: '600', marginTop: 12, marginBottom: 6 },
-  muscleRow: { paddingVertical: 8, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: '#eee', borderRadius: 6 },
-  muscleRowSelected: { backgroundColor: '#fdf0e1' },
+  sectionTitle: { fontSize: 17, fontWeight: '800', marginTop: 16, marginBottom: 10, color: colors.text },
+  muscleRow: { paddingVertical: 12, paddingHorizontal: 14, marginBottom: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 16 },
+  muscleRowSelected: { borderColor: 'rgba(224,68,47,0.6)', backgroundColor: 'rgba(224,68,47,0.08)' },
   muscleHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  muscleName: { fontSize: 14, fontWeight: '600' },
-  percent: { fontSize: 13, fontWeight: '600', color: '#444' },
-  badge: { fontSize: 11, fontWeight: '600', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  badgeDone: { backgroundColor: '#e3f4e6', color: '#1b7a33' },
-  muscleTrack: { height: 6, borderRadius: 3, backgroundColor: '#eee', overflow: 'hidden', marginVertical: 4 },
-  muscleFill: { height: '100%', backgroundColor: '#e0442f' },
+  muscleName: { fontSize: 14, fontWeight: '700', color: colors.text },
+  percent: { fontSize: 13, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', textTransform: 'uppercase', letterSpacing: 0.6 },
+  badgeDone: { backgroundColor: colors.successDim, color: colors.success },
+  muscleTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginVertical: 6 },
+  muscleFill: { height: '100%', backgroundColor: '#e0442f', borderRadius: 3 },
   muscleFillExtra: { backgroundColor: '#f0a33a' },
-  footnote: { fontSize: 11, color: '#888', marginTop: 16, marginBottom: 8 },
+  footnote: { fontSize: 11, color: colors.faint, marginTop: 16, marginBottom: 8 },
 });
