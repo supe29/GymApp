@@ -1,6 +1,14 @@
 import { buildingsInRealm, MAX_STAGE, stageOf, type BuildingStages, type RealmKey } from 'core';
 import type { ImageSourcePropType } from 'react-native';
 
+import kingdomArt from '../../assets/campaign/kingdom.jpg';
+import arenaArt from '../../assets/campaign/arena.jpg';
+import realmsMapArt from '../../assets/campaign/realms-map.jpg';
+import emberforgeArt from '../../assets/campaign/realm-emberforge.jpg';
+import skyreachArt from '../../assets/campaign/realm-skyreach.jpg';
+import titanholdArt from '../../assets/campaign/realm-titanhold.jpg';
+import everbloomArt from '../../assets/campaign/realm-everbloom.jpg';
+
 /**
  * The Campaign's painted art, cut from the Kingdom Reborn concept images by
  * data/campaign-art/prepare-art.ps1 (licence: docs/licensing/campaign-art-license.md).
@@ -11,14 +19,14 @@ export const CAMPAIGN_ART: {
   realmsMap: ImageSourcePropType;
   realm: Record<RealmKey, ImageSourcePropType>;
 } = {
-  kingdom: require('../../assets/campaign/kingdom.jpg'),
-  arena: require('../../assets/campaign/arena.jpg'),
-  realmsMap: require('../../assets/campaign/realms-map.jpg'),
+  kingdom: kingdomArt,
+  arena: arenaArt,
+  realmsMap: realmsMapArt,
   realm: {
-    emberforge: require('../../assets/campaign/realm-emberforge.jpg'),
-    skyreach: require('../../assets/campaign/realm-skyreach.jpg'),
-    titanhold: require('../../assets/campaign/realm-titanhold.jpg'),
-    everbloom: require('../../assets/campaign/realm-everbloom.jpg'),
+    emberforge: emberforgeArt,
+    skyreach: skyreachArt,
+    titanhold: titanholdArt,
+    everbloom: everbloomArt,
   },
 };
 
