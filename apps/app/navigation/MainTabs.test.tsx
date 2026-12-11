@@ -192,13 +192,15 @@ describe('MainTabs: Campaign (FR-10/UX-10/AC-25)', () => {
     expect(getByText('Campaign')).toBeTruthy();
 
     fireEvent.press(getByText('Profile'));
-    await waitFor(() => expect(getByTestId('campaign-toggle-switch')).toBeTruthy());
+    await waitFor(() => expect(getByTestId('campaign-toggle-switch')).toBeTruthy(), { timeout: 5000 });
     fireEvent(getByTestId('campaign-toggle-switch'), 'valueChange', false);
 
-    await waitFor(() => expect(queryByText('Campaign')).toBeNull());
+    // Hiding a bottom tab settles on a navigator timer, which can take well
+    // over waitFor's 1 s default on a slow CI runner.
+    await waitFor(() => expect(queryByText('Campaign')).toBeNull(), { timeout: 5000 });
     expect(mockedApiClient.setCampaignEnabled).toHaveBeenCalledWith(fakeClient, 'user-1', false);
     expect(getByText('Dashboard')).toBeTruthy();
-  });
+  }, 15000);
 
   test('a user who turned it off earlier has no Campaign tab', async () => {
     mockedApiClient.getCampaignState.mockResolvedValue({ data: { ...campaignState, enabled: false }, error: null });
