@@ -1,4 +1,4 @@
-// Typed bindings for the schema created by /supabase/migrations/0001-0009.
+// Typed bindings for the schema created by /supabase/migrations/0001-0013.
 //
 // Hand-authored to match those migrations exactly, because generating this
 // file the normal way (`supabase gen types typescript --local`) requires a
@@ -172,6 +172,10 @@ export interface Database {
           target_reps_max: number | null;
           target_weight_kg: number | null;
           intensity_note: string | null;
+          // 0014 (FR-2.9/FR-2.10); null on rows written before it.
+          superset_group: number | null;
+          target_rir_min: number | null;
+          target_rir_max: number | null;
           created_at: string;
         };
         Insert: Omit<
@@ -368,9 +372,67 @@ export interface Database {
         Update: never;
         Relationships: never[];
       };
+      campaign_state: {
+        Row: {
+          user_id: string;
+          enabled: boolean;
+          hero_name: string;
+          hero_class: 'knight' | 'mage' | 'ranger';
+          companion: 'emberling' | 'skywhisp' | 'mossling' | null;
+          started_at: string;
+          boss_defeated_at: string | null;
+          updated_at: string;
+        };
+        Insert: Pick<Database['public']['Tables']['campaign_state']['Row'], 'user_id' | 'hero_name' | 'hero_class'> &
+          Partial<Pick<Database['public']['Tables']['campaign_state']['Row'], 'enabled' | 'companion'>>;
+        Update: Partial<
+          Pick<
+            Database['public']['Tables']['campaign_state']['Row'],
+            'enabled' | 'hero_name' | 'hero_class' | 'companion' | 'boss_defeated_at' | 'updated_at'
+          >
+        >;
+        Relationships: never[];
+      };
+      campaign_ledger: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: 'award' | 'reversal' | 'spend';
+          resource: 'energy' | 'stone_emberforge' | 'stone_skyreach' | 'stone_titanhold' | 'focus' | 'relic' | 'hero_xp';
+          amount: number;
+          source_type: 'session' | 'rest_day' | 'food_day' | 'pr' | 'battle' | 'building';
+          source_ref: string;
+          award_date: string;
+          workout_plan_id: string | null;
+          planned_session_id: string | null;
+          nutrition_target_id: string | null;
+          week_start: string | null;
+          building_key: string | null;
+          target_stage: number | null;
+          created_at: string;
+        };
+        Insert: Pick<
+          Database['public']['Tables']['campaign_ledger']['Row'],
+          'user_id' | 'kind' | 'resource' | 'amount' | 'source_type' | 'source_ref' | 'award_date'
+        > &
+          Partial<
+            Pick<
+              Database['public']['Tables']['campaign_ledger']['Row'],
+              'workout_plan_id' | 'planned_session_id' | 'nutrition_target_id' | 'week_start' | 'building_key' | 'target_stage'
+            >
+          >;
+        // Append-only (DR-7, 0013): no update or delete grant.
+        Update: never;
+        Relationships: never[];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      campaign_spend: {
+        Args: { p_building_key: string; p_target_stage: number; p_costs: Json };
+        Returns: undefined;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

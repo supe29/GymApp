@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface OnboardingProgressIndicatorProps {
   step: number;
@@ -33,8 +34,8 @@ export default function OnboardingProgressIndicator({
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 16 },
-  text: { fontSize: 13, color: '#555', marginBottom: 6 },
-  track: { height: 6, backgroundColor: '#eee', borderRadius: 3, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: '#111' },
+  container: { marginBottom: 18 },
+  text: { fontSize: 12, color: colors.muted, marginBottom: 8, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  track: { height: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: colors.accent, borderRadius: 3 },
 });

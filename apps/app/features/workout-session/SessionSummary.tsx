@@ -6,6 +6,7 @@ import { BodyModel } from 'three-model';
 
 import { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
+import { colors } from '../../theme/theme';
 
 export interface SessionSummaryProps {
   client: GymSupabaseClient;
@@ -16,6 +17,8 @@ export interface SessionSummaryProps {
   prSection?: ReactNode;
   /** Progression suggestion cards (accept/decline), rendered under "Next session". */
   progressionSection?: ReactNode;
+  /** FR-10.5: the Campaign reward card, only when the Campaign is on. */
+  campaignSection?: ReactNode;
   onDone: () => void;
   testID?: string;
   doneTestID?: string;
@@ -51,6 +54,7 @@ export default function SessionSummary({
   unitPreference,
   prSection,
   progressionSection,
+  campaignSection,
   onDone,
   testID = 'session-suggestions-review',
   doneTestID = 'session-suggestions-done',
@@ -151,6 +155,12 @@ export default function SessionSummary({
 
       {prSection ? <Section title="New personal records">{prSection}</Section> : null}
 
+      {campaignSection ? (
+        <Section title="Campaign" testID="session-summary-campaign">
+          {campaignSection}
+        </Section>
+      ) : null}
+
       <Section title="Why this helps your goal" testID="session-summary-goal">
         {ai.status === 'loading' ? (
           <Text testID="session-summary-ai-loading" style={styles.loading}>
@@ -197,40 +207,40 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  content: { paddingBottom: 40 },
-  kicker: { fontSize: 12, fontWeight: '700', color: '#2e7d32', textTransform: 'uppercase', letterSpacing: 0.5 },
-  title: { fontSize: 20, fontWeight: '700', marginTop: 4, marginBottom: 12 },
-  statsRow: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, backgroundColor: '#111', borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  statValue: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  statLabel: { color: '#bbb', fontSize: 11, marginTop: 2 },
-  change: { fontSize: 13, fontWeight: '600', marginTop: 8 },
-  changeSmall: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  up: { color: '#2e7d32' },
-  down: { color: '#b45309' },
-  section: { backgroundColor: '#f5f5f5', borderRadius: 12, padding: 14, marginTop: 14 },
-  sectionTitle: { fontSize: 12, fontWeight: '700', color: '#555', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
-  paragraph: { fontSize: 14, lineHeight: 20, color: '#222', marginBottom: 6 },
-  loading: { fontSize: 12, color: '#777', fontStyle: 'italic', marginBottom: 4 },
-  exerciseRow: { flexDirection: 'row', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#e4e4e4' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  content: { paddingBottom: 40, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  kicker: { fontSize: 11, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 1.4 },
+  title: { fontSize: 28, fontWeight: '900', marginTop: 6, marginBottom: 16, color: colors.text, letterSpacing: -0.4 },
+  statsRow: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, borderRadius: 18, paddingVertical: 14, alignItems: 'center', backgroundColor: colors.accentDim, borderWidth: 1, borderColor: 'rgba(198,255,61,0.25)' },
+  statValue: { color: colors.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  statLabel: { color: colors.muted, fontSize: 11, marginTop: 4, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8 },
+  change: { fontSize: 13, fontWeight: '700', marginTop: 10 },
+  changeSmall: { fontSize: 12, fontWeight: '700', marginTop: 2 },
+  up: { color: colors.success },
+  down: { color: colors.warn },
+  section: { borderRadius: 20, padding: 16, marginTop: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  sectionTitle: { fontSize: 11, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 },
+  paragraph: { fontSize: 14, lineHeight: 21, color: colors.text, marginBottom: 6 },
+  loading: { fontSize: 12, color: colors.muted, fontStyle: 'italic', marginBottom: 4 },
+  exerciseRow: { flexDirection: 'row', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   exerciseMain: { flex: 1 },
   exerciseSide: { alignItems: 'flex-end', justifyContent: 'center' },
-  exerciseName: { fontSize: 14, fontWeight: '600' },
-  exerciseDetail: { fontSize: 12, color: '#555', marginTop: 2 },
-  badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
-  badgeGood: { backgroundColor: '#e3f1e4', color: '#2e7d32' },
-  badgeHold: { backgroundColor: '#fdf0e1', color: '#b45309' },
-  skipped: { fontSize: 12, color: '#888', marginTop: 6 },
-  body: { height: 260, marginBottom: 8 },
-  muscleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  muscleName: { width: 100, fontSize: 13 },
-  muscleTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: '#e2e2e2', overflow: 'hidden', marginHorizontal: 8 },
-  muscleFill: { height: 8, borderRadius: 4, backgroundColor: '#c62828' },
-  muscleSets: { width: 52, fontSize: 12, color: '#555', textAlign: 'right' },
-  aiLabel: { marginTop: 14, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#d6d0f0', backgroundColor: '#f6f4fd' },
-  aiBadge: { fontSize: 11, fontWeight: '700', color: '#5b4bb7', marginBottom: 4 },
-  aiNote: { fontSize: 12, color: '#555', lineHeight: 17 },
-  button: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center', marginTop: 16 },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  exerciseName: { fontSize: 14, fontWeight: '700', color: colors.text },
+  exerciseDetail: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  badge: { fontSize: 10, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', textTransform: 'uppercase', letterSpacing: 0.6 },
+  badgeGood: { backgroundColor: colors.successDim, color: colors.success },
+  badgeHold: { backgroundColor: colors.warnDim, color: colors.warn },
+  skipped: { fontSize: 12, color: colors.faint, marginTop: 6 },
+  body: { height: 260, marginBottom: 8, borderRadius: 16, overflow: 'hidden', backgroundColor: '#161a20' },
+  muscleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  muscleName: { width: 100, fontSize: 13, color: colors.text, fontWeight: '600' },
+  muscleTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginHorizontal: 8 },
+  muscleFill: { height: 8, borderRadius: 4, backgroundColor: '#e0442f' },
+  muscleSets: { width: 52, fontSize: 12, color: colors.muted, textAlign: 'right' },
+  aiLabel: { marginTop: 14, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(167,139,250,0.35)', backgroundColor: 'rgba(167,139,250,0.1)' },
+  aiBadge: { fontSize: 11, fontWeight: '800', color: '#a78bfa', marginBottom: 4 },
+  aiNote: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  button: { backgroundColor: colors.accent, borderRadius: 16, height: 56, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 16 },
 });

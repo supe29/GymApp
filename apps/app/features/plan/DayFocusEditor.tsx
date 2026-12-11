@@ -15,6 +15,7 @@ import {
 } from 'core';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface DayFocusEditorProps {
   weekdays: Weekday[];
@@ -159,26 +160,44 @@ export default function DayFocusEditor({ weekdays, goal, fitnessLevel, current, 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#f5f5f5', borderRadius: 12, padding: 14, marginBottom: 16 },
-  title: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, marginBottom: 16 },
+  title: { fontSize: 17, fontWeight: '800', marginBottom: 10, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderRadius: 16, borderWidth: 1, borderColor: '#ccc', backgroundColor: '#fff', paddingVertical: 8, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
-  chipOn: { backgroundColor: '#111', borderColor: '#111' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#111' },
-  chipTextOn: { color: '#fff' },
-  day: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#e4e4e4', paddingVertical: 10, marginTop: 8 },
-  dayName: { width: 44, fontSize: 13, fontWeight: '700', color: '#555', paddingTop: 8 },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { fontSize: 13, fontWeight: '700', color: colors.text },
+  chipTextOn: { color: colors.accentInk },
+  day: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 12, marginTop: 8 },
+  dayName: { width: 44, fontSize: 12, fontWeight: '800', color: colors.muted, paddingTop: 8, textTransform: 'uppercase' },
   dayBody: { flex: 1 },
-  focusChip: { borderRadius: 6, borderWidth: 1, borderColor: '#ccc', backgroundColor: '#fff', paddingVertical: 6, paddingHorizontal: 10, minHeight: 32, justifyContent: 'center' },
-  focusText: { fontSize: 12, fontWeight: '600', color: '#111' },
+  focusChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minHeight: 32,
+    justifyContent: 'center',
+  },
+  focusText: { fontSize: 12, fontWeight: '700', color: colors.text },
   coreChip: { borderStyle: 'dashed' },
-  coreOn: { backgroundColor: '#2e7d32', borderColor: '#2e7d32', borderStyle: 'solid' },
-  rationale: { fontSize: 12, color: '#666', marginTop: 6 },
-  warning: { fontSize: 12, color: '#b45309', marginTop: 6 },
-  error: { color: '#b00020', marginTop: 8 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 },
-  primary: { backgroundColor: '#111', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 16 },
-  primaryText: { color: '#fff', fontWeight: '600' },
+  coreOn: { backgroundColor: colors.successDim, borderColor: colors.success, borderStyle: 'solid' },
+  rationale: { fontSize: 12, color: colors.muted, marginTop: 6 },
+  warning: { fontSize: 12, color: colors.warn, marginTop: 6 },
+  error: { color: colors.danger, marginTop: 8, fontWeight: '600' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 14 },
+  primary: { backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 20 },
+  primaryText: { color: colors.accentInk, fontWeight: '800' },
   disabled: { opacity: 0.5 },
-  cancel: { color: '#555', fontWeight: '600' },
+  cancel: { color: colors.muted, fontWeight: '700' },
 });

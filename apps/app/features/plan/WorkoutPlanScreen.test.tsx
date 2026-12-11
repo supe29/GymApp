@@ -215,3 +215,35 @@ describe('WorkoutPlanScreen (FR-2.1/FR-2.2/FR-2.3/FR-2.4/AC-1/AC-2/NFR-7)', () =
     expect(queryByTestId('mock-demo-figure')).toBeNull();
   });
 });
+
+describe('WorkoutPlanScreen supersets and RIR (FR-2.9 / FR-2.10)', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  test('groups a superset under one header, labels A1/A2 and shows the RIR', async () => {
+    const base = persistedPlan.sessions[0].exercises[0];
+    const plan = {
+      ...persistedPlan,
+      sessions: [
+        {
+          ...persistedPlan.sessions[0],
+          exercises: [
+            { ...base, supersetGroup: 1, targetRirMin: 1, targetRirMax: 2 },
+            { ...base, id: 'pse-2', exerciseId: 'ex-2', exerciseName: 'Leg Curl', orderIndex: 1, supersetGroup: 1, targetRirMin: 0, targetRirMax: 1 },
+            { ...base, id: 'pse-3', exerciseId: 'ex-3', exerciseName: 'Plank', orderIndex: 2 },
+          ],
+        },
+      ],
+    };
+    mockedApiClient.getCurrentPlan.mockResolvedValue({ data: plan, error: null });
+
+    const { getByTestId, getByText, queryByText } = render(<WorkoutPlanScreen client={fakeClient} userId="user-1" />);
+
+    await waitFor(() => expect(getByTestId('plan-superset-A')).toBeTruthy());
+    expect(getByText('Superset A: alternate sets with Leg Curl')).toBeTruthy();
+    expect(getByText('A1  ')).toBeTruthy();
+    expect(getByText('A2  ')).toBeTruthy();
+    expect(getByText(' · 1–2 RIR')).toBeTruthy();
+    // A plan written before RIR/supersets existed renders as straight sets with no RIR.
+    expect(queryByText('A3  ')).toBeNull();
+  });
+});

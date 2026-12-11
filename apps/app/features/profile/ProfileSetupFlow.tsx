@@ -16,6 +16,7 @@ import EquipmentChecklist from './EquipmentChecklist';
 import { FITNESS_LEVEL_DISPLAY_LABELS, GOAL_DISPLAY_LABELS, SEX_DISPLAY_LABELS } from './profileLabels';
 import OnboardingProgressIndicator from './OnboardingProgressIndicator';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface ProfileSetupFlowProps {
   client?: GymSupabaseClient;
@@ -177,7 +178,7 @@ export default function ProfileSetupFlow({
       {step === 0 ? (
         <View>
           <Text style={styles.label}>Age</Text>
-          <TextInput
+          <TextInput placeholderTextColor={placeholderColor}
             testID="onboarding-age"
             style={styles.input}
             keyboardType="number-pad"
@@ -186,7 +187,7 @@ export default function ProfileSetupFlow({
             accessibilityLabel="Age"
           />
           <Text style={styles.label}>Height (cm)</Text>
-          <TextInput
+          <TextInput placeholderTextColor={placeholderColor}
             testID="onboarding-height"
             style={styles.input}
             keyboardType="decimal-pad"
@@ -195,7 +196,7 @@ export default function ProfileSetupFlow({
             accessibilityLabel="Height in centimeters"
           />
           <Text style={styles.label}>Weight (kg)</Text>
-          <TextInput
+          <TextInput placeholderTextColor={placeholderColor}
             testID="onboarding-weight"
             style={styles.input}
             keyboardType="decimal-pad"
@@ -293,34 +294,40 @@ export default function ProfileSetupFlow({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 6, marginTop: 12 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  label: { fontSize: 12, fontWeight: '800', marginBottom: 8, marginTop: 18, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    padding: 12,
+    borderColor: colors.borderStrong,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    color: colors.text,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    fontSize: 15,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderWidth: 1,
-    borderColor: '#111',
-    borderRadius: 20,
-    paddingVertical: 8,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    borderRadius: 999,
+    paddingVertical: 10,
     paddingHorizontal: 16,
-    marginRight: 8,
-    marginBottom: 8,
   },
-  chipSelected: { backgroundColor: '#111' },
-  chipText: { color: '#111', fontWeight: '600' },
-  chipTextSelected: { color: '#fff' },
-  navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 },
+  chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { color: colors.text, fontWeight: '700' },
+  chipTextSelected: { color: colors.accentInk },
+  navRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 28, gap: 12 },
   navButton: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 28,
   },
-  navButtonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginBottom: 12 },
+  navButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  error: { color: colors.danger, marginBottom: 12, fontWeight: '600' },
 });

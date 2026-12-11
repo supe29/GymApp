@@ -543,3 +543,54 @@ describe('SessionScreen (FR-5.2/FR-5.3/FR-5.4/NFR-3)', () => {
     expect(mockedApiClient.startWorkoutSession).toHaveBeenCalledWith(fakeClient, 'user-1', 'planned-1');
   });
 });
+
+describe('SessionScreen supersets (FR-2.10 / FR-5.6)', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  const supersetSession = {
+    ...plannedSession,
+    exercises: plannedSession.exercises.map((ex) => ({ ...ex, supersetGroup: 1, targetRirMin: 1, targetRirMax: 2 })),
+  };
+
+  async function renderSuperset() {
+    mockedApiClient.getPlannedSessionById.mockResolvedValueOnce({ data: supersetSession, error: null });
+    mockedApiClient.getProfile.mockResolvedValueOnce({
+      data: { unit_preference: 'metric', goal: 'muscle_gain', fitness_level: 'intermediate' } as never,
+      error: null,
+    });
+    mockedApiClient.getExercisesWithTags.mockResolvedValueOnce({
+      data: exerciseLibrary.map((e) => ({ ...e, mechanic: 'compound' as const })),
+      error: null,
+    });
+    return renderLoaded();
+  }
+
+  test('labels the pair A1/A2 with RIR, and rests half the normal interval before the partner', async () => {
+    const { getByTestId } = await renderSuperset();
+
+    await waitFor(() => expect(getByTestId('set-logger-ex-1-superset').props.children).toBe('A1 · Superset with Bench Press'));
+    expect(getByTestId('set-logger-ex-2-superset').props.children).toBe('A2 · Superset with Squat');
+    // muscle_gain compound: 2:30 normally, 1:15 per half of a superset.
+    expect(getByTestId('set-logger-ex-1-rest').props.children).toBe('Rest 1:15, then Bench Press');
+    expect(getByTestId('set-logger-ex-1-target').props.children.join('')).toContain('1–2 RIR');
+  });
+
+  test('logging a set on A1 makes A2 up next, and back again', async () => {
+    const { getByTestId, queryByTestId } = await renderSuperset();
+
+    fireEvent.press(getByTestId('set-logger-ex-1-log-button'));
+    await waitFor(() => expect(getByTestId('session-slot-pse-2-up-next')).toBeTruthy());
+
+    fireEvent.press(getByTestId('set-logger-ex-2-log-button'));
+    await waitFor(() => expect(getByTestId('session-slot-pse-1-up-next')).toBeTruthy());
+    expect(queryByTestId('session-slot-pse-2-up-next')).toBeNull();
+  });
+
+  test('skipping one half leaves the other as straight sets with full rest', async () => {
+    const { getByTestId, queryByTestId } = await renderSuperset();
+
+    fireEvent.press(getByTestId('session-slot-pse-2-skip'));
+    await waitFor(() => expect(queryByTestId('set-logger-ex-1-superset')).toBeNull());
+    expect(getByTestId('set-logger-ex-1-rest').props.children).toBe('Rest 2:30 between sets');
+  });
+});

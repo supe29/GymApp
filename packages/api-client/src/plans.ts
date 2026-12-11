@@ -33,6 +33,14 @@ export interface PersistedPrescribedExercise {
   targetRepsMax: number | null;
   targetWeightKg: number | null;
   intensityNote: string | null;
+  /**
+   * FR-2.10: exercises in a session sharing a number are a superset (A1/A2).
+   * Absent/null = straight sets (and for plans written before 0014).
+   */
+  supersetGroup?: number | null;
+  /** FR-2.9: target reps in reserve; absent/null on plans written before 0014. */
+  targetRirMin?: number | null;
+  targetRirMax?: number | null;
 }
 
 export interface PersistedSession {
@@ -100,6 +108,9 @@ function toPersistedPrescribedExercise(
     targetRepsMax: row.target_reps_max,
     targetWeightKg: row.target_weight_kg,
     intensityNote: row.intensity_note,
+    supersetGroup: row.superset_group ?? null,
+    targetRirMin: row.target_rir_min ?? null,
+    targetRirMax: row.target_rir_max ?? null,
   };
 }
 
@@ -357,6 +368,9 @@ export async function createWorkoutPlan(
       target_reps_max: ex.targetRepsMax,
       target_weight_kg: ex.targetWeightKg,
       intensity_note: ex.intensityNote,
+      superset_group: ex.supersetGroup,
+      target_rir_min: ex.targetRirMin,
+      target_rir_max: ex.targetRirMax,
     })),
   );
 

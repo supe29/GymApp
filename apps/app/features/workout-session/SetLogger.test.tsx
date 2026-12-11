@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { Vibration } from 'react-native';
 
 import SetLogger, { type LoggedSetDisplay } from './SetLogger';
@@ -42,10 +42,11 @@ describe('SetLogger (FR-5.1/UX-4)', () => {
       { id: 's1', setIndex: 1, weightKg: 50, reps: 10, rpe: null, syncStatus: 'synced' },
       { id: 's3', setIndex: 3, weightKg: 50, reps: 8, rpe: null, syncStatus: 'synced' },
     ];
-    const { getByText } = render(
+    const { getByTestId } = render(
       <SetLogger exerciseId="ex-1" exerciseName="Squat" loggedSets={loggedSets} onLogSet={jest.fn()} />,
     );
-    expect(getByText(/Set 2: 50kg × 8/)).toBeTruthy();
+    expect(within(getByTestId('set-logger-ex-1-set-3')).getByText('2')).toBeTruthy();
+    expect(getByTestId('set-logger-ex-1-set-3-label').props.children[0]).toBe('50 kg × 8');
   });
 
   test('UX-4: weight/reps/RPE are adjusted via +/- steppers', () => {

@@ -14,3 +14,4 @@ export * from './weightEntries';
 export * from './personalRecords';
 export * from './sessionInsights';
 export * from './scheduleAdjustments';
+export * from './campaign';

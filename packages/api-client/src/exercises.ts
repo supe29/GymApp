@@ -7,6 +7,38 @@ import type { Database } from './types/database';
 export type MuscleGroupRow = Database['public']['Tables']['muscle_groups']['Row'];
 
 /**
+ * Rows per request when reading a whole table. PostgREST caps every
+ * response at `max_rows` (1000 in supabase/config.toml) and silently drops
+ * the rest, so a plain select of exercise_muscles (~2,600 rows) returned
+ * only the first 1000 — leaving most exercises with no muscle tags (no
+ * demo highlight, missing from muscle filters and plan generation).
+ */
+export const TABLE_PAGE_SIZE = 1000;
+
+type PageQuery<Row> = (
+  from: number,
+  to: number,
+) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+
+/**
+ * Reads every row of a query by requesting consecutive ranges until a short
+ * page comes back. The query must order by a unique key so pages neither
+ * overlap nor skip rows.
+ */
+export async function fetchAllRows<Row>(
+  page: PageQuery<Row>,
+): Promise<{ data: Row[] | null; error: { message: string } | null }> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += TABLE_PAGE_SIZE) {
+    const { data, error } = await page(from, from + TABLE_PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length < TABLE_PAGE_SIZE) return { data: rows, error: null };
+  }
+}
+
+/**
  * FR-4.2/FR-2.2: fetches every exercise with its muscle and equipment tags
  * assembled into the shape packages/core's filter helpers
  * (filterByMuscleGroup, filterByEquipmentSubset, filterByDifficulty)
@@ -25,10 +57,24 @@ export async function getExercisesWithTags(
       // `*` rather than a column list so this still works against a
       // database that hasn't applied migration 0010 (category/mechanic)
       // yet — those fields then come back undefined and map to null.
-      client.from('exercises').select('*'),
-      client.from('exercise_muscles').select('exercise_id, muscle_group_id, role'),
+      fetchAllRows((from, to) => client.from('exercises').select('*').order('name').order('id').range(from, to)),
+      fetchAllRows((from, to) =>
+        client
+          .from('exercise_muscles')
+          .select('exercise_id, muscle_group_id, role')
+          .order('exercise_id')
+          .order('muscle_group_id')
+          .range(from, to),
+      ),
       client.from('muscle_groups').select('id, key'),
-      client.from('exercise_equipment').select('exercise_id, equipment_item_id'),
+      fetchAllRows((from, to) =>
+        client
+          .from('exercise_equipment')
+          .select('exercise_id, equipment_item_id')
+          .order('exercise_id')
+          .order('equipment_item_id')
+          .range(from, to),
+      ),
       client.from('equipment_items').select('id, key'),
     ]);
 

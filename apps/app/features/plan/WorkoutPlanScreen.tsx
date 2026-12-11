@@ -17,7 +17,9 @@ import {
 import {
   WEEKDAY_SHORT,
   defaultWeekdays,
+  formatRir,
   suggestMissedSessionOptions,
+  supersetLabels,
   validPlanPreferences,
   validWeekdays,
   type EntryStatus,
@@ -48,6 +50,7 @@ import {
   weekOffsetFor,
   type WeekScheduleData,
 } from './weekScheduleData';
+import { colors } from '../../theme/theme';
 
 export interface WorkoutPlanScreenProps {
   client?: GymSupabaseClient;
@@ -367,7 +370,7 @@ export default function WorkoutPlanScreen({
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="plan-loading">Loading...</Text>
+        <Text testID="plan-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -413,11 +416,29 @@ export default function WorkoutPlanScreen({
   const showPicker = profileDays !== null && (editingDays || !chosenWeekdays);
 
   function renderExercises(session: PersistedSession) {
-    return session.exercises.map((ex) => (
-      <View key={ex.id} testID={`plan-exercise-${ex.exerciseId}`} style={styles.exerciseRow}>
+    // FR-2.10: superset pairs read A1/A2, B1/B2 and share a bracket.
+    const labels = supersetLabels(session.exercises);
+    return session.exercises.map((ex, i) => {
+      const label = labels[i];
+      const startsSuperset = label !== null && label.endsWith('1');
+      const partner = label === null ? null : session.exercises.find((o, j) => j !== i && labels[j] !== null && labels[j]?.[0] === label[0]);
+      const rir = formatRir(ex.targetRirMin, ex.targetRirMax);
+      return (
+      <View
+        key={ex.id}
+        testID={`plan-exercise-${ex.exerciseId}`}
+        style={[styles.exerciseRow, label !== null && styles.supersetRow]}
+      >
+        {startsSuperset && partner ? (
+          <Text testID={`plan-superset-${label?.[0]}`} style={styles.supersetHeader}>
+            {`Superset ${label?.[0]}: alternate sets with ${partner.exerciseName}`}
+          </Text>
+        ) : null}
         <Text style={styles.exerciseName}>
+          {label !== null ? <Text style={styles.supersetTag}>{`${label}  `}</Text> : null}
           {ex.exerciseName}: {ex.targetSets}×{ex.targetRepsMin}
           {ex.targetRepsMax && ex.targetRepsMax !== ex.targetRepsMin ? `-${ex.targetRepsMax}` : ''}
+          {rir ? <Text style={styles.rir}>{` · ${rir}`}</Text> : null}
         </Text>
         <View style={styles.rowLinks}>
           <Pressable
@@ -452,7 +473,8 @@ export default function WorkoutPlanScreen({
           />
         ) : null}
       </View>
-    ));
+      );
+    });
   }
 
   function renderEntry(entry: ScheduleEntry) {
@@ -612,7 +634,7 @@ export default function WorkoutPlanScreen({
                 onSelectDay={openWeekOf}
               />
             ) : (
-              <Text testID="plan-month-loading">Loading...</Text>
+              <Text testID="plan-month-loading" style={styles.muted}>Loading...</Text>
             )
           ) : (
           <>
@@ -721,62 +743,116 @@ export default function WorkoutPlanScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  content: { paddingBottom: 48 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  content: { paddingBottom: 48, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  muted: { color: colors.muted },
   rowLinks: { flexDirection: 'row', gap: 16 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 4, textTransform: 'capitalize' },
-  versionBadge: { fontSize: 13, color: '#666', marginBottom: 16 },
+  title: { fontSize: 28, fontWeight: '900', marginBottom: 6, textTransform: 'capitalize', color: colors.text, letterSpacing: -0.4 },
+  versionBadge: {
+    alignSelf: 'flex-start',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.accent,
+    backgroundColor: colors.accentDim,
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    overflow: 'hidden',
+    marginBottom: 18,
+  },
   weekHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 12 },
-  weekTitle: { fontSize: 18, fontWeight: '700' },
-  weekRange: { fontSize: 13, color: '#666', marginTop: 2 },
-  weekLinks: { alignItems: 'flex-end', gap: 6 },
-  viewBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  segment: { flexDirection: 'row', backgroundColor: '#eee', borderRadius: 8, padding: 2 },
-  segmentItem: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 6 },
-  segmentItemActive: { backgroundColor: '#111' },
-  segmentText: { fontSize: 13, fontWeight: '700', color: '#444' },
-  segmentTextActive: { color: '#fff' },
-  weekNav: { flexDirection: 'row', alignItems: 'center' },
-  navLink: { marginRight: 8 },
-  arrow: { paddingHorizontal: 10, paddingVertical: 2 },
-  arrowText: { fontSize: 22, fontWeight: '700', color: '#111' },
-  link: { fontSize: 13, fontWeight: '700', color: '#111', textDecorationLine: 'underline' },
-  day: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#e6e6e6', paddingVertical: 10 },
-  dayToday: { backgroundColor: '#f3f7f3', borderRadius: 10, borderTopColor: 'transparent', paddingHorizontal: 6 },
-  dayLabel: { width: 48, alignItems: 'center' },
-  dayWeekday: { fontSize: 12, fontWeight: '700', color: '#666', textTransform: 'uppercase' },
-  dayNumber: { fontSize: 18, fontWeight: '700', color: '#111' },
-  dayTodayText: { color: '#2e7d32' },
-  dayBody: { flex: 1 },
-  rest: { fontSize: 14, color: '#999', paddingTop: 8 },
+  weekTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
+  weekRange: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  weekLinks: { alignItems: 'flex-end', gap: 8 },
+  viewBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  segment: { flexDirection: 'row', backgroundColor: colors.cardStrong, borderRadius: 999, padding: 3, borderWidth: 1, borderColor: colors.border },
+  segmentItem: { paddingVertical: 7, paddingHorizontal: 18, borderRadius: 999 },
+  segmentItemActive: { backgroundColor: colors.accent },
+  segmentText: { fontSize: 13, fontWeight: '800', color: colors.muted },
+  segmentTextActive: { color: colors.accentInk },
+  weekNav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  navLink: { marginRight: 4 },
+  arrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.cardStrong,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  arrowText: { fontSize: 20, fontWeight: '700', color: colors.text, lineHeight: 22 },
+  link: { fontSize: 13, fontWeight: '800', color: colors.accent },
+  day: {
+    flexDirection: 'row',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    marginBottom: 10,
+  },
+  dayToday: { borderColor: 'rgba(198,255,61,0.45)', backgroundColor: 'rgba(198,255,61,0.06)' },
+  dayLabel: { width: 52, alignItems: 'center' },
+  dayWeekday: { fontSize: 11, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  dayNumber: { fontSize: 22, fontWeight: '900', color: colors.text },
+  dayTodayText: { color: colors.accent },
+  dayBody: { flex: 1, paddingRight: 6 },
+  rest: { fontSize: 14, color: colors.faint, paddingTop: 10 },
   session: { marginBottom: 12 },
   sessionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  sessionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 4 },
-  struck: { textDecorationLine: 'line-through', color: '#999' },
-  note: { fontSize: 12, color: '#666', marginBottom: 4 },
-  badge: { fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', marginBottom: 4 },
-  badge_done: { backgroundColor: '#e3f1e4', color: '#2e7d32' },
-  badge_today: { backgroundColor: '#111', color: '#fff' },
-  badge_upcoming: {},
-  badge_missed: { backgroundColor: '#fdecea', color: '#b00020' },
-  badge_skipped: { backgroundColor: '#eee', color: '#666' },
-  badge_merged: { backgroundColor: '#eee', color: '#666' },
-  exerciseRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  exerciseName: { fontSize: 14 },
-  whyLink: { fontSize: 12, color: '#555', marginTop: 2 },
-  whyText: { fontSize: 12, color: '#666', marginTop: 4 },
-  entryActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
-  startButton: { backgroundColor: '#111', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
-    alignItems: 'center',
-    marginTop: 16,
+  sessionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 4, color: colors.text },
+  struck: { textDecorationLine: 'line-through', color: colors.faint },
+  note: { fontSize: 12, color: colors.muted, marginBottom: 4 },
+  badge: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginBottom: 4,
+    color: colors.muted,
+    backgroundColor: colors.cardStrong,
   },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  error: { color: '#b00020', marginTop: 12 },
-  prompt: { backgroundColor: '#eef4ff', borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#c9d8f5' },
-  promptTitle: { fontSize: 15, fontWeight: '700' },
-  promptText: { fontSize: 13, color: '#444', marginTop: 2 },
+  badge_done: { backgroundColor: colors.successDim, color: colors.success },
+  badge_today: { backgroundColor: colors.accent, color: colors.accentInk },
+  badge_upcoming: {},
+  badge_missed: { backgroundColor: colors.dangerDim, color: colors.danger },
+  badge_skipped: { backgroundColor: colors.cardStrong, color: colors.muted },
+  badge_merged: { backgroundColor: colors.cardStrong, color: colors.muted },
+  exerciseRow: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  exerciseName: { fontSize: 14, color: colors.text, fontWeight: '600' },
+  supersetRow: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: 10 },
+  supersetHeader: { fontSize: 11, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 },
+  supersetTag: { color: colors.accent, fontWeight: '900' },
+  rir: { color: colors.muted, fontWeight: '600' },
+  whyLink: { fontSize: 12, color: colors.accent, marginTop: 4, fontWeight: '700' },
+  whyText: { fontSize: 12, color: colors.muted, marginTop: 6, lineHeight: 17 },
+  entryActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 10 },
+  startButton: { backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
+  button: {
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 18,
+  },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
+  error: { color: colors.danger, marginTop: 12, fontWeight: '600' },
+  prompt: {
+    backgroundColor: 'rgba(96,165,250,0.1)',
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(96,165,250,0.3)',
+  },
+  promptTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  promptText: { fontSize: 13, color: colors.muted, marginTop: 4 },
 });

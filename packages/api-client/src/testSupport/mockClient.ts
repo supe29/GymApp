@@ -21,6 +21,7 @@ export function createQueryBuilderMock(result: { data: unknown; error: unknown }
     lte: jest.fn(() => builder),
     order: jest.fn(() => builder),
     limit: jest.fn(() => builder),
+    range: jest.fn(() => builder),
     insert: jest.fn(() => builder),
     upsert: jest.fn(() => builder),
     update: jest.fn(() => builder),
@@ -49,7 +50,8 @@ export function createMockClient() {
   };
   const functions = { invoke: jest.fn() };
   const from = jest.fn();
+  const rpc = jest.fn();
 
-  const client = { auth, from, functions } as unknown as GymSupabaseClient;
-  return { client, auth, from, functions };
+  const client = { auth, from, functions, rpc } as unknown as GymSupabaseClient;
+  return { client, auth, from, functions, rpc };
 }

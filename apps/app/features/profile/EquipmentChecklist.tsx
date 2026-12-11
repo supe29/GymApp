@@ -1,5 +1,7 @@
 import type { EquipmentItemRow } from 'api-client';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AppIcon from '../../components/ui/AppIcon';
+import { colors } from '../../theme/theme';
 
 export interface EquipmentChecklistProps {
   items: EquipmentItemRow[];
@@ -79,7 +81,9 @@ export default function EquipmentChecklist({ items, selectedIds, onChange }: Equ
                   accessibilityState={{ checked }}
                   accessibilityLabel={item.display_name}
                 >
-                  <View style={[styles.checkbox, checked && styles.checkboxChecked]} />
+                  <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+                    {checked ? <AppIcon name="check" color={colors.accentInk} size={14} /> : null}
+                  </View>
                   <Text style={styles.itemLabel}>{item.display_name}</Text>
                 </Pressable>
               );
@@ -93,27 +97,29 @@ export default function EquipmentChecklist({ items, selectedIds, onChange }: Equ
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  presetRow: { flexDirection: 'row', marginBottom: 16 },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
   presetButton: {
     borderWidth: 1,
-    borderColor: '#111',
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    marginRight: 10,
+    borderColor: 'rgba(198,255,61,0.35)',
+    backgroundColor: colors.accentDim,
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
-  presetButtonText: { fontWeight: '600' },
-  categorySection: { marginBottom: 16 },
-  categoryTitle: { fontSize: 14, fontWeight: '600', color: '#555', marginBottom: 8 },
-  itemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
+  presetButtonText: { fontWeight: '800', color: colors.accent },
+  categorySection: { marginBottom: 14, padding: 14, borderRadius: 18, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  categoryTitle: { fontSize: 11, fontWeight: '800', color: colors.muted, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1.2 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9 },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#111',
-    marginRight: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    marginRight: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  checkboxChecked: { backgroundColor: '#111' },
-  itemLabel: { fontSize: 15 },
+  checkboxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
+  itemLabel: { fontSize: 15, color: colors.text },
 });

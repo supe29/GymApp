@@ -1,4 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface PrivacyPolicyScreenProps {
   onClose?: () => void;
@@ -78,15 +79,17 @@ export default function PrivacyPolicyScreen({ onClose }: PrivacyPolicyScreenProp
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
+  container: { flex: 1, padding: 20, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
   scroll: { flex: 1 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 16 },
-  heading: { fontSize: 15, fontWeight: '600', marginTop: 12, marginBottom: 4 },
-  body: { fontSize: 14, lineHeight: 20 },
+  title: { fontSize: 26, fontWeight: '900', marginBottom: 16, color: colors.text },
+  heading: { fontSize: 15, fontWeight: '800', marginTop: 16, marginBottom: 6, color: colors.text },
+  body: { fontSize: 14, lineHeight: 21, color: colors.muted },
   closeLink: {
     textAlign: 'center',
-    color: '#111',
-    textDecorationLine: 'underline',
+    color: colors.accent,
+    fontWeight: '800',
     paddingTop: 16,
+    paddingBottom: 8,
   },
 });

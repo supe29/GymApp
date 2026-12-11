@@ -95,3 +95,15 @@ describe('SessionSummary (FR-8.4/AI-4)', () => {
     expect(onDone).toHaveBeenCalled();
   });
 });
+
+describe('SessionSummary: Campaign card (FR-10.5)', () => {
+  test('shows the Campaign section only when given one', async () => {
+    const { queryByTestId, rerender, getByTestId } = renderSummary();
+    await waitFor(() => expect(queryByTestId('session-summary-ai-loading')).toBeNull());
+    expect(queryByTestId('session-summary-campaign')).toBeNull();
+    rerender(
+      <SessionSummary client={fakeClient} summary={summary} aiFacts={aiFacts} unitPreference="metric" onDone={jest.fn()} campaignSection={<></>} />,
+    );
+    expect(getByTestId('session-summary-campaign')).toBeTruthy();
+  });
+});

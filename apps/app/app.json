@@ -6,9 +6,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "primaryColor": "#111111",
-    "backgroundColor": "#E6F4FE",
+    "userInterfaceStyle": "dark",
+    "primaryColor": "#c6ff3d",
+    "backgroundColor": "#0b0d10",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.aifitnesscoach.app",
@@ -27,6 +27,9 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

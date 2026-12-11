@@ -1,5 +1,6 @@
 import { formatWeight, type UnitPreference } from 'core';
 import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface NewPersonalRecordCardProps {
   exerciseName: string;
@@ -34,9 +35,16 @@ export default function NewPersonalRecordCard({
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: '#f0fff4', borderRadius: 8, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#b7e4c7' },
-  badge: { color: '#2d6a4f', fontWeight: '700', fontSize: 12, marginBottom: 4 },
-  title: { fontSize: 16, fontWeight: '600' },
-  detail: { fontSize: 14, marginTop: 2 },
-  subtle: { fontSize: 12, color: '#666', marginTop: 2 },
+  container: {
+    backgroundColor: colors.warnDim,
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,181,71,0.35)',
+  },
+  badge: { color: colors.warn, fontWeight: '800', fontSize: 11, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 1.2 },
+  title: { fontSize: 17, fontWeight: '800', color: colors.text },
+  detail: { fontSize: 15, marginTop: 4, color: colors.text, fontWeight: '700' },
+  subtle: { fontSize: 12, color: colors.muted, marginTop: 4 },
 });

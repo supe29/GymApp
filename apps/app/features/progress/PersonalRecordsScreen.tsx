@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import EmptyState from '../../components/EmptyState';
+import { colors } from '../../theme/theme';
 
 export interface PersonalRecordsScreenProps {
   client: GymSupabaseClient;
@@ -37,7 +38,7 @@ export default function PersonalRecordsScreen({ client, userId, onStartWorkout }
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="personal-records-loading">Loading...</Text>
+        <Text testID="personal-records-loading" style={styles.muted}>Loading...</Text>
       </View>
     );
   }
@@ -83,11 +84,12 @@ export default function PersonalRecordsScreen({ client, userId, onStartWorkout }
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 16 },
-  error: { color: '#b00020', marginBottom: 12 },
-  row: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  exerciseName: { fontSize: 15, fontWeight: '600' },
-  detail: { fontSize: 14, marginTop: 2 },
-  subtle: { fontSize: 12, color: '#666', marginTop: 2 },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 28, fontWeight: '900', marginBottom: 16, color: colors.text, letterSpacing: -0.4 },
+  error: { color: colors.danger, marginBottom: 12, fontWeight: '600' },
+  row: { paddingVertical: 14, paddingHorizontal: 16, marginBottom: 10, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 18, borderLeftWidth: 3, borderLeftColor: colors.warn },
+  exerciseName: { fontSize: 15, fontWeight: '800', color: colors.text },
+  detail: { fontSize: 15, marginTop: 4, color: colors.warn, fontWeight: '700' },
+  subtle: { fontSize: 12, color: colors.muted, marginTop: 4 },
 });

@@ -1,5 +1,6 @@
 import type { MuscleGroupRow } from 'api-client';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface MuscleListFallbackProps {
   muscleGroups: MuscleGroupRow[];
@@ -38,7 +39,7 @@ export default function MuscleListFallback({
       }}
       ListEmptyComponent={
         <View style={styles.empty}>
-          <Text>No muscle groups available.</Text>
+          <Text style={styles.muted}>No muscle groups available.</Text>
         </View>
       }
     />
@@ -46,8 +47,9 @@ export default function MuscleListFallback({
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  rowSelected: { backgroundColor: '#f0f0f0' },
-  label: { fontSize: 16 },
+  muted: { color: colors.muted },
+  row: { paddingVertical: 14, paddingHorizontal: 16, marginHorizontal: 12, marginBottom: 8, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  rowSelected: { backgroundColor: 'rgba(224,68,47,0.12)', borderColor: 'rgba(224,68,47,0.5)' },
+  label: { fontSize: 16, color: colors.text, fontWeight: '600', textTransform: 'capitalize' },
   empty: { padding: 24, alignItems: 'center' },
 });

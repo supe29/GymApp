@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, placeholderColor } from '../../theme/theme';
 
 export interface ManualBarcodeEntryProps {
   notice?: string | null;
@@ -24,7 +25,7 @@ export default function ManualBarcodeEntry({ notice, onSubmit, onCancel }: Manua
           {notice}
         </Text>
       ) : null}
-      <TextInput
+      <TextInput placeholderTextColor={placeholderColor}
         testID="manual-barcode-input"
         style={styles.input}
         value={barcode}
@@ -51,12 +52,15 @@ export default function ManualBarcodeEntry({ notice, onSubmit, onCancel }: Manua
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 12 },
-  notice: { color: '#8a5a00', backgroundColor: '#fff3cd', padding: 10, borderRadius: 6, marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 10, marginBottom: 12 },
-  submitButton: { backgroundColor: '#111', borderRadius: 8, padding: 14, alignItems: 'center' },
-  submitButtonText: { color: '#fff', fontWeight: '600' },
-  cancelButton: { marginTop: 12, alignItems: 'center' },
-  cancelButtonText: { color: '#666' },
+  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  muted: { color: colors.muted },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 14, color: colors.text },
+  error: { color: colors.danger, marginBottom: 8, fontWeight: '600' },
+  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  cancelButtonText: { color: colors.muted, fontWeight: '700' },
+
+  notice: { color: colors.warn, backgroundColor: colors.warnDim, borderWidth: 1, borderColor: 'rgba(255,181,71,0.3)', padding: 12, borderRadius: 14, marginBottom: 14, overflow: 'hidden' },
+  input: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: 'rgba(0,0,0,0.3)', color: colors.text, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17, letterSpacing: 2, marginBottom: 14 },
+  submitButton: { backgroundColor: colors.accent, borderRadius: 16, height: 54, alignItems: 'center', justifyContent: 'center' },
+  submitButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
 });

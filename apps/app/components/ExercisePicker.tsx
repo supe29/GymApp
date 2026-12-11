@@ -11,6 +11,8 @@ export interface ExercisePickerProps {
   autoFocus?: boolean;
   /** Most results shown at once; keep typing to narrow. */
   limit?: number;
+  /** 'dark' matches the workout session. */
+  variant?: 'light' | 'dark';
 }
 
 function muscleLine(exercise: ExerciseWithTags): string {
@@ -22,7 +24,8 @@ function muscleLine(exercise: ExerciseWithTags): string {
  * the muscles it works. Filters live as the user types (the list is
  * already on the device).
  */
-export default function ExercisePicker({ exercises, onSelect, testIDPrefix, autoFocus, limit = 30 }: ExercisePickerProps) {
+export default function ExercisePicker({ exercises, onSelect, testIDPrefix, autoFocus, limit = 30, variant = 'dark' }: ExercisePickerProps) {
+  const dark = variant === 'dark';
   const [query, setQuery] = useState('');
   const { results, total } = useMemo(() => searchExercises(exercises, query, { limit }), [exercises, query, limit]);
 
@@ -31,7 +34,8 @@ export default function ExercisePicker({ exercises, onSelect, testIDPrefix, auto
       <View style={styles.searchRow}>
         <TextInput
           testID={`${testIDPrefix}-search`}
-          style={styles.input}
+          style={[styles.input, dark && styles.inputDark]}
+          placeholderTextColor={dark ? '#5b6270' : undefined}
           value={query}
           onChangeText={setQuery}
           placeholder="Search exercises or muscles"
@@ -49,7 +53,7 @@ export default function ExercisePicker({ exercises, onSelect, testIDPrefix, auto
             accessibilityLabel="Clear search"
             style={styles.clear}
           >
-            <Text style={styles.clearText}>✕</Text>
+            <Text style={[styles.clearText, dark && styles.mutedDark]}>✕</Text>
           </Pressable>
         ) : null}
       </View>
@@ -58,22 +62,22 @@ export default function ExercisePicker({ exercises, onSelect, testIDPrefix, auto
         <Pressable
           key={exercise.id}
           testID={`${testIDPrefix}-option-${exercise.id}`}
-          style={styles.optionRow}
+          style={({ pressed }) => [styles.optionRow, dark && styles.optionRowDark, dark && pressed && styles.optionRowDarkPressed]}
           onPress={() => onSelect(exercise)}
           accessibilityRole="button"
           accessibilityLabel={`Add ${exercise.name}`}
         >
-          <Text style={styles.optionText}>{exercise.name}</Text>
-          {exercise.primaryMuscleKeys.length > 0 ? <Text style={styles.muscles}>{muscleLine(exercise)}</Text> : null}
+          <Text style={[styles.optionText, dark && styles.optionTextDark]}>{exercise.name}</Text>
+          {exercise.primaryMuscleKeys.length > 0 ? <Text style={[styles.muscles, dark && styles.mutedDark]}>{muscleLine(exercise)}</Text> : null}
         </Pressable>
       ))}
 
       {total === 0 ? (
-        <Text testID={`${testIDPrefix}-no-results`} style={styles.note}>
+        <Text testID={`${testIDPrefix}-no-results`} style={[styles.note, dark && styles.mutedDark]}>
           {query.trim() ? `No exercises match “${query.trim()}”.` : 'No exercises available to add.'}
         </Text>
       ) : total > results.length ? (
-        <Text testID={`${testIDPrefix}-more`} style={styles.note}>
+        <Text testID={`${testIDPrefix}-more`} style={[styles.note, dark && styles.mutedDark]}>
           {`Showing ${results.length} of ${total}. Keep typing to narrow.`}
         </Text>
       ) : null}
@@ -91,4 +95,16 @@ const styles = StyleSheet.create({
   optionText: { fontSize: 14 },
   muscles: { fontSize: 12, color: '#666', marginTop: 2, textTransform: 'capitalize' },
   note: { fontSize: 13, color: '#666', paddingVertical: 8 },
+  inputDark: {
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    color: '#f5f7fa',
+    borderRadius: 14,
+    padding: 14,
+    fontSize: 15,
+  },
+  optionRowDark: { borderBottomColor: 'rgba(255,255,255,0.08)', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 10 },
+  optionRowDarkPressed: { backgroundColor: 'rgba(198,255,61,0.08)' },
+  optionTextDark: { color: '#f5f7fa', fontSize: 15, fontWeight: '600' },
+  mutedDark: { color: '#8b93a1' },
 });

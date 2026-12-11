@@ -1,6 +1,7 @@
 import { WEEKDAY_SHORT, type Weekday } from 'core';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 const ALL_DAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
@@ -81,18 +82,28 @@ export default function WeekdayPicker({ count, initial, saving = false, error = 
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#f5f5f5', borderRadius: 12, padding: 14, marginBottom: 16 },
-  title: { fontSize: 16, fontWeight: '700' },
-  help: { fontSize: 13, color: '#555', marginTop: 4 },
-  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  day: { minWidth: 44, minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#ccc', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  daySelected: { backgroundColor: '#111', borderColor: '#111' },
-  dayText: { fontWeight: '600', color: '#111' },
-  dayTextSelected: { color: '#fff' },
-  error: { color: '#b00020', marginTop: 6 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 10 },
-  save: { backgroundColor: '#111', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 16 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, marginBottom: 16 },
+  title: { fontSize: 17, fontWeight: '800', color: colors.text },
+  help: { fontSize: 13, color: colors.muted, marginTop: 4 },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  day: {
+    minWidth: 46,
+    minHeight: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.cardStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  daySelected: { backgroundColor: colors.accent, borderColor: colors.accent },
+  dayText: { fontWeight: '800', color: colors.text },
+  dayTextSelected: { color: colors.accentInk },
+  error: { color: colors.danger, marginTop: 8, fontWeight: '600' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 14 },
+  save: { backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 20 },
   disabled: { opacity: 0.4 },
-  saveText: { color: '#fff', fontWeight: '600' },
-  cancel: { color: '#555', fontWeight: '600' },
+  saveText: { color: colors.accentInk, fontWeight: '800' },
+  cancel: { color: colors.muted, fontWeight: '700' },
 });

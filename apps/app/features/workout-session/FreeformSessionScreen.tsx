@@ -22,7 +22,7 @@ import {
   type UnitPreference,
 } from 'core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import ExerciseDemoPanel, { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ExercisePicker from '../../components/ExercisePicker';
@@ -30,8 +30,13 @@ import { getSupabaseClient } from '../../lib/supabaseClient';
 import NewPersonalRecordCard from '../progress/NewPersonalRecordCard';
 import { createOfflineQueue, generateLocalId, type OfflineQueueHandle } from './offlineQueue';
 import SetLogger, { type LoggedSetDisplay } from './SetLogger';
+import CampaignRewardCard from '../campaign/CampaignRewardCard';
+import { awardCampaignForSession, type CampaignSessionReward } from '../campaign/campaignData';
 import { buildSummaryForSession } from './buildSummaryForSession';
+import SessionButton from './SessionButton';
+import SessionIcon from './SessionIcon';
 import SessionSummary from './SessionSummary';
+import { sessionColors as c, sessionStyles as s } from './sessionTheme';
 
 export interface FreeformSessionScreenProps {
   client?: GymSupabaseClient;
@@ -83,6 +88,7 @@ export default function FreeformSessionScreen({
   );
   const [completing, setCompleting] = useState(false);
   const [newPrCards, setNewPrCards] = useState<NewPrCardState[]>([]);
+  const [campaignReward, setCampaignReward] = useState<CampaignSessionReward | null>(null);
   const [unitPreference, setUnitPreference] = useState<UnitPreference>('metric');
   const [profileGoal, setProfileGoal] = useState<{ goal: Goal; fitnessLevel: FitnessLevel } | null>(null);
   // FR-5.4: each exercise's rest between sets, from the user's goal and the exercise's mechanic.
@@ -237,9 +243,11 @@ export default function FreeformSessionScreen({
     const newPrs = deriveNewPersonalRecords(confirmedLogs, priorLogs);
 
     const prCards: NewPrCardState[] = [];
+    const newPrIds: string[] = [];
     for (const pr of newPrs) {
       const createRes = await createPersonalRecord(client, userId, pr);
       if (createRes.data) {
+        newPrIds.push(createRes.data.id);
         const slot = slots.find((s) => s.exerciseId === pr.exerciseId);
         prCards.push({
           exerciseId: pr.exerciseId,
@@ -277,8 +285,19 @@ export default function FreeformSessionScreen({
       completedPlannedSessionId: null,
     });
 
+    // FR-10.2: freeform sessions earn only PR Relics in the Campaign.
+    const reward = await awardCampaignForSession({
+      client,
+      userId,
+      workoutSessionId,
+      plannedSessionId: null,
+      exercises: [],
+      newPrIds,
+    });
+
     setCompleting(false);
     setNewPrCards(prCards);
+    setCampaignReward(reward);
     setCompletedSummary(built);
   }
 
@@ -290,8 +309,11 @@ export default function FreeformSessionScreen({
 
   if (!loaded) {
     return (
-      <View style={styles.container}>
-        <Text testID="freeform-session-loading">Loading...</Text>
+      <View style={[s.screen, styles.loading]}>
+        <ActivityIndicator color={c.accent} />
+        <Text testID="freeform-session-loading" style={styles.loadingText}>
+          Loading...
+        </Text>
       </View>
     );
   }
@@ -306,6 +328,7 @@ export default function FreeformSessionScreen({
         onDone={handleDoneReviewingPrs}
         testID="freeform-session-pr-review"
         doneTestID="freeform-session-pr-review-done"
+        campaignSection={campaignReward ? <CampaignRewardCard reward={campaignReward} /> : undefined}
         prSection={
           newPrCards.length > 0
             ? newPrCards.map((card) => (
@@ -324,17 +347,24 @@ export default function FreeformSessionScreen({
     );
   }
 
-  const addedExerciseIds = new Set(slots.map((s) => s.exerciseId));
+  const addedExerciseIds = new Set(slots.map((slot) => slot.exerciseId));
   const addableExercises = filterByEquipmentSubset(exerciseLibrary, availableEquipmentKeys).filter(
     (e) => !addedExerciseIds.has(e.id),
   );
 
   return (
-    <ScrollView style={styles.container} testID="freeform-session-screen">
+    <ScrollView style={s.screen} contentContainerStyle={[s.content, styles.content]} testID="freeform-session-screen">
+      <View style={styles.header}>
+        <Text style={s.eyebrow}>Freeform workout</Text>
+        <Text style={styles.headerTitle}>Build as you go</Text>
+      </View>
+
       {error ? (
-        <Text testID="freeform-session-error" style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
+        <View style={styles.errorBox}>
+          <Text testID="freeform-session-error" style={styles.errorText} accessibilityRole="alert">
+            {error}
+          </Text>
+        </View>
       ) : null}
 
       {slots.length === 0 ? (
@@ -343,66 +373,72 @@ export default function FreeformSessionScreen({
         </Text>
       ) : null}
 
-      {slots.map((slot) => (
-        <SetLogger
-          key={slot.exerciseId}
-          exerciseId={slot.exerciseId}
-          exerciseName={slot.exerciseName}
-          loggedSets={slot.loggedSets}
-          onLogSet={(input) => handleLogSet(slot.exerciseId, input)}
-          onRetrySet={handleRetrySet}
-          onDeleteSet={(id) => void handleDeleteSet(slot.exerciseId, id)}
-          rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
-          headerAccessory={
-            <ExerciseDemoPanel
-              exerciseName={slot.exerciseName}
-              muscles={musclesByExerciseId.get(slot.exerciseId) ?? null}
-              testID={`freeform-slot-${slot.exerciseId}-demo`}
-            />
-          }
-        />
+      {slots.map((slot, index) => (
+        <View key={slot.exerciseId} style={s.card}>
+          <SetLogger
+            exerciseId={slot.exerciseId}
+            exerciseName={slot.exerciseName}
+            eyebrow={`Exercise ${index + 1}`}
+            loggedSets={slot.loggedSets}
+            onLogSet={(input) => handleLogSet(slot.exerciseId, input)}
+            onRetrySet={handleRetrySet}
+            onDeleteSet={(id) => void handleDeleteSet(slot.exerciseId, id)}
+            rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
+            headerAccessory={
+              <ExerciseDemoPanel
+                exerciseName={slot.exerciseName}
+                muscles={musclesByExerciseId.get(slot.exerciseId) ?? null}
+                testID={`freeform-slot-${slot.exerciseId}-demo`}
+                variant="dark"
+              />
+            }
+          />
+        </View>
       ))}
 
-      <Pressable
+      <SessionButton
         testID="freeform-add-exercise-toggle"
-        style={styles.button}
+        variant="secondary"
+        label={showAddExercise ? 'Close' : 'Add exercise'}
         onPress={() => setShowAddExercise((v) => !v)}
-        accessibilityRole="button"
         accessibilityState={{ expanded: showAddExercise }}
-      >
-        <Text style={styles.buttonText}>Add exercise</Text>
-      </Pressable>
+        icon={<SessionIcon name={showAddExercise ? 'close' : 'plus'} color={c.accent} size={18} />}
+      />
       {showAddExercise ? (
-        <View testID="freeform-add-exercise-options">
-          <ExercisePicker exercises={addableExercises} onSelect={handleAddExercise} testIDPrefix="freeform-add-exercise" autoFocus />
+        <View testID="freeform-add-exercise-options" style={[s.card, styles.picker]}>
+          <ExercisePicker
+            exercises={addableExercises}
+            onSelect={handleAddExercise}
+            testIDPrefix="freeform-add-exercise"
+            autoFocus
+            variant="dark"
+          />
         </View>
       ) : null}
 
-      <Pressable
+      <SessionButton
         testID="freeform-complete-button"
-        style={styles.button}
+        label={completing ? 'Completing…' : 'Complete session'}
         disabled={completing}
         onPress={handleCompleteSession}
-        accessibilityRole="button"
-      >
-        <Text style={styles.buttonText}>{completing ? 'Completing…' : 'Complete session'}</Text>
-      </Pressable>
-      {slots.length > 0 ? <DemoModelCredit /> : null}
+        haptic="impact"
+        icon={<SessionIcon name="flag" color={c.accentInk} size={18} />}
+        style={styles.complete}
+      />
+      {slots.length > 0 ? <DemoModelCredit variant="dark" /> : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 18, fontWeight: '600', marginBottom: 16 },
-  error: { color: '#b00020', marginBottom: 12 },
-  empty: { color: '#666', marginBottom: 16 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  content: { paddingBottom: 40 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadingText: { color: c.muted, fontSize: 14, fontWeight: '600' },
+  header: { marginBottom: 16, gap: 4 },
+  headerTitle: { color: c.text, fontSize: 26, fontWeight: '900', letterSpacing: -0.3 },
+  errorBox: { backgroundColor: c.dangerDim, borderRadius: 14, padding: 12, marginBottom: 14 },
+  errorText: { color: c.danger, fontWeight: '600' },
+  empty: { color: c.muted, marginBottom: 16, fontSize: 14 },
+  picker: { marginTop: 12 },
+  complete: { marginTop: 16 },
 });

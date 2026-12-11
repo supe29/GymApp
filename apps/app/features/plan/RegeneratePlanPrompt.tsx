@@ -1,5 +1,6 @@
 import type { NutritionTargetDiffSummary, PlanDiffSummary } from 'core';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../theme/theme';
 
 export interface RegeneratePlanPromptProps {
   /** Omit when this regeneration decision does not affect the workout plan. */
@@ -136,26 +137,36 @@ export default function RegeneratePlanPrompt({
         onPress={onDecline}
         accessibilityRole="button"
       >
-        <Text style={styles.buttonText}>Not now</Text>
+        <Text style={[styles.buttonText, { color: colors.text }]}>Not now</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24 },
-  title: { fontSize: 20, fontWeight: '600', marginBottom: 12 },
-  body: { fontSize: 15, marginBottom: 16 },
-  diffContainer: { maxHeight: 280, marginBottom: 16 },
-  sessionLine: { fontSize: 14, fontWeight: '600', marginTop: 10 },
-  diffLine: { fontSize: 13, marginTop: 4 },
-  button: {
-    backgroundColor: '#111',
-    borderRadius: 8,
-    padding: 14,
-    alignItems: 'center',
-    marginTop: 16,
+  container: { flex: 1, padding: 20, backgroundColor: colors.bg },
+  title: { fontSize: 24, fontWeight: '900', marginBottom: 12, color: colors.text },
+  body: { fontSize: 15, marginBottom: 16, color: colors.muted, lineHeight: 21 },
+  diffContainer: {
+    maxHeight: 280,
+    marginBottom: 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
   },
-  buttonSecondary: { backgroundColor: '#666' },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  sessionLine: { fontSize: 14, fontWeight: '800', marginTop: 12, color: colors.text },
+  diffLine: { fontSize: 13, marginTop: 4, color: colors.muted },
+  button: {
+    backgroundColor: colors.accent,
+    borderRadius: 16,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  buttonSecondary: { backgroundColor: colors.cardStrong, borderWidth: 1, borderColor: colors.borderStrong },
+  buttonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
 });

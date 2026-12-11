@@ -85,6 +85,46 @@ describe('getExercisesWithTags (FR-4.2/FR-2.2)', () => {
     ]);
   });
 
+  test('pages past the 1000-row response cap so no exercise loses its muscle tags', async () => {
+    const { client, from } = createMockClient();
+    // 2500 muscle rows, served 1000 at a time like PostgREST's max_rows.
+    const muscleRows = Array.from({ length: 2500 }, (_, i) => ({
+      exercise_id: `ex-${i}`,
+      muscle_group_id: 'mg-back',
+      role: 'primary',
+    }));
+    const muscleBuilder = createQueryBuilderMock({ data: [], error: null });
+    let range: [number, number] = [0, 0];
+    muscleBuilder.range = jest.fn((start: number, end: number) => {
+      range = [start, end];
+      return muscleBuilder;
+    });
+    muscleBuilder.then = (resolve: (value: unknown) => unknown) =>
+      Promise.resolve({ data: muscleRows.slice(range[0], range[1] + 1), error: null }).then(resolve);
+
+    from.mockImplementation((table: string) => {
+      switch (table) {
+        case 'exercises':
+          return createQueryBuilderMock({
+            data: [{ id: 'ex-2499', name: 'Seated Cable Rows', instructions: null, difficulty: 'beginner' }],
+            error: null,
+          });
+        case 'exercise_muscles':
+          return muscleBuilder;
+        case 'muscle_groups':
+          return createQueryBuilderMock({ data: [{ id: 'mg-back', key: 'middle_back' }], error: null });
+        default:
+          return createQueryBuilderMock({ data: [], error: null });
+      }
+    });
+
+    const result = await getExercisesWithTags(client);
+
+    expect(muscleBuilder.range).toHaveBeenCalledTimes(3);
+    expect(muscleBuilder.range).toHaveBeenLastCalledWith(2000, 2999);
+    expect(result.data?.[0]?.primaryMuscleKeys).toEqual(['middle_back']);
+  });
+
   test('surfaces the first error encountered across the parallel queries', async () => {
     const { client, from } = createMockClient();
     from.mockImplementation((table: string) =>
