@@ -431,3 +431,19 @@ export function toAiFacts(summary: SessionSummary, unitPreference: UnitPreferenc
       : null,
   };
 }
+
+/**
+ * 0–1 per muscle-group key for the summary's 3D body: each muscle's
+ * weighted sets relative to the most-worked muscle this session (which
+ * gets 1). Display only; derived from musclesWorked, so it adds no new
+ * training number (AI-1).
+ */
+export function musclesWorkedIntensity(musclesWorked: readonly MuscleWorked[]): Record<string, number> {
+  const max = Math.max(0, ...musclesWorked.map((m) => (Number.isFinite(m.weightedSets) ? m.weightedSets : 0)));
+  const intensity: Record<string, number> = {};
+  if (max <= 0) return intensity;
+  for (const m of musclesWorked) {
+    if (Number.isFinite(m.weightedSets) && m.weightedSets > 0) intensity[m.key] = m.weightedSets / max;
+  }
+  return intensity;
+}

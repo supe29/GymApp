@@ -630,6 +630,7 @@ export default function SessionScreen({
         unitPreference={unitPreference}
         onDone={handleDoneReviewingSuggestions}
         campaignSection={campaignReward ? <CampaignRewardCard reward={campaignReward} /> : undefined}
+        newPrCount={newPrCards.length}
         prSection={
           newPrCards.length > 0
             ? newPrCards.map((card) => (

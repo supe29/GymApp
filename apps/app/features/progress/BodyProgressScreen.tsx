@@ -6,6 +6,7 @@ import { BodyModel, type BodyModelHandle, type ModelSide } from 'three-model';
 
 import { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
+import { useBodyVariant } from '../profile/BodyVariantContext';
 import {
   addLocalDays,
   loadDayCoverage,
@@ -73,6 +74,7 @@ type Loaded = { mode: 'day'; data: DayCoverageData } | { mode: 'week'; data: Wee
  * plus a strip of each day's percent that opens that day.
  */
 export default function BodyProgressScreen({ client, userId, now = () => new Date(), refreshToken = 0 }: BodyProgressScreenProps) {
+  const body = useBodyVariant();
   const today = localDateString(now());
   const todayWeekStart = weekStartOf(today);
   const [mode, setMode] = useState<Mode>('day');
@@ -243,6 +245,7 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
                 <ThreeErrorBoundary label="BodyProgress" fallback={() => null}>
                   <BodyModel
                     ref={modelRef}
+                    variant={body}
                     regionIntensity={coverage.regionIntensity}
                     regionLabels={modelLabels}
                     onSelectionChange={setSelectedKey}

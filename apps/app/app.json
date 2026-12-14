@@ -2,6 +2,7 @@
   "expo": {
     "name": "AI Fitness Coach",
     "slug": "ai-fitness-coach",
+    "scheme": "aifitnesscoach",
     "description": "Personalized workout and nutrition plans, an interactive 3D muscle model, and unified workout/food logging in one app — no more juggling separate gym, calorie-tracking, and diet apps.",
     "version": "1.0.0",
     "orientation": "portrait",

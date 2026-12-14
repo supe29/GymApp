@@ -4,6 +4,7 @@ import { DemoFigure } from 'three-model';
 
 import { DEMO_MODEL_CREDIT, demoForExercise } from '../features/exercise-demo/prototypeDemoClips';
 import ThreeErrorBoundary from './ThreeErrorBoundary';
+import { useBodyVariant } from '../features/profile/BodyVariantContext';
 
 export interface ExerciseDemoPanelProps {
   exerciseName: string;
@@ -20,33 +21,41 @@ export interface ExerciseDemoPanelProps {
 const NEAR_VIEWPORT_MARGIN = '300px';
 
 /**
- * Whether the panel is on or near the screen. Each demo figure is its own
- * WebGL context and browsers allow only about 16 at once: past that,
- * Chrome drops the oldest and Firefox fails to create the new one, which
- * throws during render. A session lists every exercise with its demo, so
- * only the figures near the viewport get a live canvas. Without
- * IntersectionObserver (native, tests) every figure stays mounted.
+ * Whether the panel is near the screen, and whether it is on it. Each demo
+ * figure is its own WebGL context and browsers allow only about 16 at
+ * once: past that, Chrome drops the oldest and Firefox fails to create the
+ * new one, which throws during render. A session lists every exercise with
+ * its demo, so only the figures near the viewport get a live canvas, and
+ * of those only the ones actually on screen keep animating: a phone
+ * drawing several figures at once while the user scrolls stutters.
+ * Without IntersectionObserver (native, tests) every figure stays mounted
+ * and running.
  */
-function useNearViewport(): [RefObject<View | null>, boolean] {
+function useViewportPresence(): [RefObject<View | null>, { near: boolean; visible: boolean }] {
   const ref = useRef<View>(null);
   const observable = Platform.OS === 'web' && typeof IntersectionObserver !== 'undefined';
   const [near, setNear] = useState(!observable);
+  const [visible, setVisible] = useState(!observable);
 
   useEffect(() => {
     if (!observable) return;
     // On react-native-web a View's ref is its DOM element.
     const node = ref.current as unknown as Element | null;
     if (!node) return;
-    const observer = new IntersectionObserver((entries) => setNear(entries.some((e) => e.isIntersecting)), {
+    const nearObserver = new IntersectionObserver((entries) => setNear(entries.some((e) => e.isIntersecting)), {
       rootMargin: NEAR_VIEWPORT_MARGIN,
     });
-    observer.observe(node);
-    return () => observer.disconnect();
+    const visibleObserver = new IntersectionObserver((entries) => setVisible(entries.some((e) => e.isIntersecting)));
+    nearObserver.observe(node);
+    visibleObserver.observe(node);
+    return () => {
+      nearObserver.disconnect();
+      visibleObserver.disconnect();
+    };
   }, [observable]);
 
-  return [ref, near];
+  return [ref, { near, visible }];
 }
-
 
 /**
  * The animated exercise demo shown on the plan and session screens: the
@@ -63,8 +72,9 @@ export default function ExerciseDemoPanel({
   height = 260,
 }: ExerciseDemoPanelProps) {
   const dark = variant === 'dark';
+  const body = useBodyVariant();
   const [paused, setPaused] = useState(false);
-  const [containerRef, nearViewport] = useNearViewport();
+  const [containerRef, { near: nearViewport, visible }] = useViewportPresence();
   const demo = demoForExercise(exerciseName);
 
   return (
@@ -85,7 +95,7 @@ export default function ExerciseDemoPanel({
               </View>
             )}
           >
-            <DemoFigure clip={demo?.clip ?? null} muscles={muscles} paused={paused} />
+            <DemoFigure clip={demo?.clip ?? null} muscles={muscles} paused={paused} variant={body} active={visible} />
           </ThreeErrorBoundary>
         ) : (
           <Text testID={`${testID}-placeholder`} style={[styles.placeholderText, dark && styles.placeholderDark]}>

@@ -12,11 +12,25 @@ const { createHash } = jest.requireActual('crypto') as {
 const ROOT = join(__dirname, '..', '..', '..', '..');
 
 /** Animation names from the GLB's JSON chunk, which follows the 12-byte header and chunk length/type. */
-function clipsInAsset(): Set<string> {
-  const glb = readFileSync(join(ROOT, 'packages/three-model/assets/body-demo.glb'));
-  const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12))) as { animations: { name: string }[] };
-  return new Set(json.animations.map((animation) => animation.name));
+function assetJson(file: string): { animations: { name: string }[]; meshes: { name: string }[] } {
+  const glb = readFileSync(join(ROOT, 'packages/three-model/assets', file));
+  return JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
 }
+
+function clipsInAsset(file = 'body-demo.glb'): Set<string> {
+  return new Set(assetJson(file).animations.map((animation) => animation.name));
+}
+
+// FR-4.5: the female figure is built by the same buildDemoMesh.py from
+// body-model-female.glb, so it shares the rig and clips that the audit below
+// measured (the audit checks the skeleton and clips, not the body's shape).
+describe('female demo figure', () => {
+  test('has the same clips and meshes as the male figure', () => {
+    expect([...clipsInAsset('body-demo-female.glb')].sort()).toEqual([...clipsInAsset()].sort());
+    const meshes = (file: string) => assetJson(file).meshes.map((mesh) => mesh.name).sort();
+    expect(meshes('body-demo-female.glb')).toEqual(meshes('body-demo.glb'));
+  });
+});
 
 // CI has no Blender to run auditDemoClips.py, so it checks the audit ran against these exact files.
 describe('demo clip audit', () => {

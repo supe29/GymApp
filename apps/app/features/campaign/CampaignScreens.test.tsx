@@ -1,4 +1,5 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { applyAction, createBattle, heroStats, suggestedAction, type LedgerEntry } from 'core';
 
 import BossArenaScreen from './BossArenaScreen';
@@ -78,11 +79,49 @@ describe('KingdomScreen (FR-10.3/FR-10.4)', () => {
     const { getByTestId, queryByTestId } = render(
       <KingdomScreen view={makeView(restored)} onOpenBuilding={jest.fn()} onOpenHero={jest.fn()} onEnterArena={jest.fn()} />,
     );
-    expect(getByTestId('campaign-banner-kingdom')).toBeTruthy();
+    expect(getByTestId('campaign-kingdom-3d')).toBeTruthy();
     expect(getByTestId('campaign-realm-banner-emberforge')).toBeTruthy();
     expect(queryByTestId('campaign-realm-banner-emberforge-dim')).toBeNull();
     expect(getByTestId('campaign-realm-progress-emberforge').props.children).toBe('Restored 9/9');
     expect(getByTestId('campaign-realm-progress-skyreach').props.children).toBe('Restored 0/9');
+  });
+
+  test('the 3D kingdom shows each building at its ledger stage and opens it on tap', () => {
+    const restored: LedgerEntry[] = ([1, 2] as const).map((targetStage) => ({
+      ...spend('energy', 1),
+      sourceRef: `armory-${targetStage}`,
+      buildingKey: 'armory',
+      targetStage,
+    }));
+    const onOpenBuilding = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <KingdomScreen view={makeView(restored)} onOpenBuilding={onOpenBuilding} onOpenHero={jest.fn()} onEnterArena={jest.fn()} />,
+    );
+    // The canvas is hidden from screen readers (the realm cards cover it), so opt in to hidden elements.
+    const world = getByTestId('mock-kingdom-world', { includeHiddenElements: true });
+    expect(queryByTestId('campaign-banner-kingdom')).toBeNull();
+    expect(world.props.realms).toHaveLength(4);
+    const ember = world.props.realms.find((r: { key: string }) => r.key === 'emberforge');
+    expect(ember.buildings.find((b: { key: string }) => b.key === 'armory').stage).toBe(2);
+    expect(ember.buildings.find((b: { key: string }) => b.key === 'ember_forge').stage).toBe(0);
+
+    act(() => world.props.onSelectBuilding('armory'));
+    expect(onOpenBuilding).toHaveBeenCalledWith('armory');
+    act(() => world.props.onSelectBuilding('not-a-building'));
+    expect(onOpenBuilding).toHaveBeenCalledTimes(1);
+  });
+
+  test('under reduced motion the still painting replaces the 3D kingdom', () => {
+    (useReducedMotion as jest.Mock).mockReturnValue(true);
+    try {
+      const { getByTestId, queryByTestId } = render(
+        <KingdomScreen view={makeView()} onOpenBuilding={jest.fn()} onOpenHero={jest.fn()} onEnterArena={jest.fn()} />,
+      );
+      expect(getByTestId('campaign-banner-kingdom')).toBeTruthy();
+      expect(queryByTestId('campaign-kingdom-3d')).toBeNull();
+    } finally {
+      (useReducedMotion as jest.Mock).mockReturnValue(false);
+    }
   });
 
   test('a quiet kingdom says welcome back, never a penalty', () => {

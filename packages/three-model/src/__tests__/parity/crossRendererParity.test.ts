@@ -33,10 +33,14 @@ import path from 'node:path';
 import {
   cameraStateToFraming,
   defaultInteractionState,
+  INTRO_ORBIT_DURATION_SECONDS,
   type InteractionAction,
   interactionReducer,
   type InteractionState,
+  introOrbitCamera,
 } from '../../interactionContract';
+import { prBurstOpacity, prBurstPosition, prBurstSeeds } from '../../prBurst';
+import { kingdomCameraPosition, kingdomLayout, riseScale } from '../../kingdom/kingdomLayout';
 import { MUSCLE_REGION_IDS } from '../../muscleRegions';
 import { regionHeatmapTint } from '../../heatmap';
 import { facingShares, isFacingCamera, layoutRegionLabels, type LabelCandidate } from '../../regionLabels';
@@ -237,6 +241,60 @@ describe('Cross-renderer parity: Body progress labels', () => {
       expect(layoutRegionLabels(candidates.map((c) => ({ ...c })), viewport, 'biceps')).toEqual(
         layoutRegionLabels(candidates, viewport, 'biceps'),
       );
+    }
+  });
+});
+
+// Session summary intro orbit and PR burst: both are pure functions of
+// elapsed time called from the shared scene files both adapters render
+// (shared/BodyModelScene.tsx, shared/PrBurstEffect.tsx), and a gesture
+// during the orbit hands over through the shared reducer's setCamera action.
+describe('Cross-renderer parity: summary intro orbit and PR burst', () => {
+  const times = [0, 0.4, 1.1, 1.6, 2.75, INTRO_ORBIT_DURATION_SECONDS, 9];
+
+  test('introOrbitCamera samples identically across two independent runs', () => {
+    for (const t of times) {
+      expect(introOrbitCamera(t)).toEqual(introOrbitCamera(t));
+      expect(cameraStateToFraming(introOrbitCamera(t))).toEqual(cameraStateToFraming(introOrbitCamera(t)));
+    }
+  });
+
+  test('a gesture taking over mid-orbit produces identical state across two independent runs', () => {
+    const takeOver = (): InteractionState => {
+      let state = defaultInteractionState();
+      state = interactionReducer(state, { type: 'setCamera', camera: introOrbitCamera(1.1) }, MUSCLE_REGION_IDS, FIXED_NOW);
+      return interactionReducer(state, { type: 'rotate', deltaYawTurns: 0.05, deltaPitchTurns: 0 }, MUSCLE_REGION_IDS, FIXED_NOW);
+    };
+    expect(takeOver()).toEqual(takeOver());
+  });
+
+  test('PR burst particles are placed identically across two independent runs', () => {
+    const run1 = prBurstSeeds();
+    const run2 = prBurstSeeds();
+    for (const t of times) {
+      run1.forEach((seed, i) => expect(prBurstPosition(run2[i], t)).toEqual(prBurstPosition(seed, t)));
+      expect(prBurstOpacity(t)).toBe(prBurstOpacity(t));
+    }
+  });
+});
+
+// Campaign kingdom diorama: both adapters render kingdom/KingdomScene.tsx,
+// whose whole scene comes from the pure kingdomLayout; camera and rise
+// animation are pure functions of the adapter-owned yaw and of time.
+describe('Cross-renderer parity: kingdom diorama', () => {
+  const realms = [
+    { key: 'emberforge', name: 'Emberforge', color: '#d9622b', buildings: [{ key: 'ember_forge', name: 'Ember Forge', stage: 2 }, { key: 'armory', name: 'Armory', stage: 0 }] },
+    { key: 'everbloom', name: 'Everbloom', color: '#3f9b5a', buildings: [{ key: 'spirit_garden', name: 'Spirit Garden', stage: 3 }] },
+  ];
+
+  test('kingdomLayout builds the identical scene across two independent runs', () => {
+    expect(kingdomLayout(realms, 3)).toEqual(kingdomLayout(JSON.parse(JSON.stringify(realms)), 3));
+  });
+
+  test('camera and rise animation sample identically across two independent runs', () => {
+    for (const t of [0, 0.2, 0.5, 0.75, 3]) {
+      expect(kingdomCameraPosition(t)).toEqual(kingdomCameraPosition(t));
+      expect(riseScale(t)).toBe(riseScale(t));
     }
   });
 });

@@ -7,8 +7,6 @@
 import { Canvas } from '@react-three/fiber';
 import {
   forwardRef,
-  useCallback,
-  useImperativeHandle,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -17,52 +15,21 @@ import {
 
 import type { BodyModelHandle, BodyModelProps } from '../BodyModelTypes';
 import { dragDeltaToRotation, wheelDeltaToZoom } from '../gestureMath';
-import {
-  defaultInteractionState,
-  interactionReducer,
-  type InteractionAction,
-  type InteractionState,
-} from '../interactionContract';
-import { MUSCLE_REGION_IDS } from '../muscleRegions';
 import type { PlacedLabel } from '../regionLabels';
 import BodyModelScene from '../shared/BodyModelScene';
 import RegionLabelOverlay from '../shared/RegionLabelOverlay';
+import { useBodyModelController } from '../shared/useBodyModelController';
 
 const BodyModel = forwardRef<BodyModelHandle, BodyModelProps>(function BodyModel(
-  { onSelectionChange, onInteractionStateChange, activeExerciseMuscles, regionIntensity, regionLabels },
+  { activeExerciseMuscles, regionIntensity, regionLabels, variant, quality, ...controllerProps },
   ref,
 ) {
-  const [state, setState] = useState<InteractionState>(defaultInteractionState());
+  const { state, dispatch, introActive, introCameraRef, finishIntro, burstKey } = useBodyModelController(
+    controllerProps,
+    ref,
+  );
   const [labels, setLabels] = useState<PlacedLabel[]>([]);
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
-
-  // The latest state, read synchronously by dispatch so the parent
-  // callbacks run outside React's setState updater (calling them inside it
-  // updated the parent screen mid-render).
-  const stateRef = useRef(state);
-
-  const dispatch = useCallback(
-    (action: InteractionAction) => {
-      const prev = stateRef.current;
-      const next = interactionReducer(prev, action, MUSCLE_REGION_IDS, Date.now());
-      stateRef.current = next;
-      setState(next);
-      onInteractionStateChange?.(next);
-      if (action.type === 'select' && next.selection.regionId !== prev.selection.regionId) {
-        onSelectionChange?.(next.selection.regionId);
-      }
-    },
-    [onInteractionStateChange, onSelectionChange],
-  );
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      reset: () => dispatch({ type: 'reset' }),
-      showSide: (side) => dispatch({ type: 'face', side }),
-    }),
-    [dispatch],
-  );
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     dragOrigin.current = { x: event.clientX, y: event.clientY };
@@ -87,10 +54,13 @@ const BodyModel = forwardRef<BodyModelHandle, BodyModelProps>(function BodyModel
   return (
     <div
       data-testid="body-model-web-container"
-      style={{ width: '100%', height: '100%', position: 'relative' }}
+      // pan-y: a vertical swipe on a phone still scrolls the screen around the
+      // model; sideways drags turn it without the browser fighting the gesture.
+      style={{ width: '100%', height: '100%', position: 'relative', touchAction: 'pan-y' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
+      onPointerCancel={endDrag}
       onPointerLeave={endDrag}
       onWheel={handleWheel}
     >
@@ -102,6 +72,11 @@ const BodyModel = forwardRef<BodyModelHandle, BodyModelProps>(function BodyModel
           regionIntensity={regionIntensity}
           regionLabels={regionLabels}
           onLabelLayout={setLabels}
+          variant={variant}
+          quality={quality}
+          environment
+          intro={{ active: introActive, cameraRef: introCameraRef, onFinished: finishIntro }}
+          burstKey={burstKey}
         />
       </Canvas>
       {regionLabels ? <RegionLabelOverlay labels={labels} /> : null}

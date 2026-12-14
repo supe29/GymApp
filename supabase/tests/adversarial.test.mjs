@@ -60,7 +60,7 @@ after(async () => {
 // ---------------------------------------------------------------------
 
 describe('migration apply', () => {
-  test('all 14 migrations apply in order and produce the expected schema', async () => {
+  test('all 15 migrations apply in order and produce the expected schema', async () => {
     const { rows } = await asSuperuser(
       db,
       `select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
@@ -131,7 +131,7 @@ describe('migration apply', () => {
       second.db,
       `select count(*)::int as n from information_schema.tables where table_schema = 'public'`,
     );
-    assert.equal(second.applied.length, 14);
+    assert.equal(second.applied.length, 15);
     assert.ok(rows[0].n >= 18);
     await second.db.close();
   });
@@ -519,6 +519,43 @@ const specs = [
     delete: (id) => ({ sql: 'delete from public.campaign_ledger where id = $1', params: [id] }),
   },
 ];
+
+// ---------------------------------------------------------------------
+// FR-4.5: profiles.body_model
+// ---------------------------------------------------------------------
+
+describe('FR-4.5: profiles.body_model', () => {
+  test('defaults to NULL (match the profile) and accepts male, female, or NULL', async () => {
+    const userId = await seedUser(db);
+    let { rows } = await asSuperuser(db, 'select body_model from public.profiles where user_id = $1', [userId]);
+    assert.equal(rows[0].body_model, null);
+    for (const value of ['female', 'male', null]) {
+      await assert.doesNotReject(
+        asUser(db, userId, 'update public.profiles set body_model = $2 where user_id = $1', [userId, value]),
+      );
+      ({ rows } = await asSuperuser(db, 'select body_model from public.profiles where user_id = $1', [userId]));
+      assert.equal(rows[0].body_model, value);
+    }
+  });
+
+  test('any other value is rejected by the CHECK constraint', async () => {
+    const userId = await seedUser(db);
+    for (const value of ['prefer_not_to_say', 'Female', '']) {
+      await assert.rejects(
+        asUser(db, userId, 'update public.profiles set body_model = $2 where user_id = $1', [userId, value]),
+        /violates check constraint/i,
+      );
+    }
+  });
+
+  test("a user cannot change someone else's body model", async () => {
+    const victim = await seedUser(db);
+    const attacker = await seedUser(db);
+    await asUser(db, attacker, "update public.profiles set body_model = 'female' where user_id = $1", [victim]);
+    const { rows } = await asSuperuser(db, 'select body_model from public.profiles where user_id = $1', [victim]);
+    assert.equal(rows[0].body_model, null);
+  });
+});
 
 // ---------------------------------------------------------------------
 // FR-2.5/OQ-5: profiles.training_weekdays and schedule_adjustments constraints

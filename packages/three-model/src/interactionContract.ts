@@ -124,6 +124,55 @@ export function cameraStateToFraming(camera: CameraState): CameraFraming {
   };
 }
 
+/** Returns `camera` with every field wrapped/clamped into its valid range. */
+export function clampCamera(camera: CameraState): CameraState {
+  return {
+    yaw: wrapUnitInterval(camera.yaw),
+    pitch: clamp(camera.pitch, PITCH_MIN, PITCH_MAX),
+    zoom: clamp(camera.zoom, ZOOM_MIN, ZOOM_MAX),
+  };
+}
+
+// ---------------------------------------------------------------------
+// Intro orbit (session summary "fly-around")
+// ---------------------------------------------------------------------
+//
+// A scripted, time-driven camera move both adapters play before handing the
+// camera to the user: one full turn (front -> three-quarter -> back ->
+// front) while dollying in from a wider shot. Pure function of elapsed
+// time, so both renderers sample identical cameras (asserted in the parity
+// suite). It ends on DEFAULT_CAMERA_STATE, so finishing it causes no jump;
+// a gesture during it hands the camera over via the `setCamera` action at
+// the pose currently shown.
+
+export const INTRO_ORBIT_DURATION_SECONDS = 3.2;
+const INTRO_START_ZOOM = 0.85;
+const INTRO_START_PITCH = 0.12;
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+/** The intro orbit's camera `elapsedSeconds` after it starts (DEFAULT_CAMERA_STATE once finished). */
+export function introOrbitCamera(elapsedSeconds: number): CameraState {
+  const t = clamp(Number.isFinite(elapsedSeconds) ? elapsedSeconds / INTRO_ORBIT_DURATION_SECONDS : 1, 0, 1);
+  if (t >= 1) return resetCamera();
+  const settle = easeOutCubic(t);
+  return clampCamera({
+    yaw: easeInOutCubic(t),
+    pitch: INTRO_START_PITCH * (1 - settle),
+    zoom: INTRO_START_ZOOM + (DEFAULT_CAMERA_STATE.zoom - INTRO_START_ZOOM) * settle,
+  });
+}
+
+export function introOrbitFinished(elapsedSeconds: number): boolean {
+  return elapsedSeconds >= INTRO_ORBIT_DURATION_SECONDS;
+}
+
 // ---------------------------------------------------------------------
 // Selection
 // ---------------------------------------------------------------------
@@ -188,6 +237,8 @@ export type InteractionAction =
   /** A tap on the body: the region regionIdFromMeshName resolved for the hit mesh, or null when it hit no region. */
   | { type: 'select'; regionId: RegionId | null }
   | { type: 'face'; side: ModelSide }
+  /** Jumps the camera to a pose (clamped), e.g. where a cancelled intro orbit left it. */
+  | { type: 'setCamera'; camera: CameraState }
   | { type: 'reset' };
 
 /**
@@ -219,6 +270,8 @@ export function interactionReducer(
     }
     case 'face':
       return { ...state, camera: faceCamera(state.camera, action.side) };
+    case 'setCamera':
+      return { ...state, camera: clampCamera(action.camera) };
     case 'reset':
       return defaultInteractionState();
     default: {

@@ -6,3 +6,8 @@ export * from './heatmap';
 export * from './regionLabels';
 export { default as BodyModel } from './BodyModel';
 export { default as DemoFigure } from './DemoFigure';
+export * from './sceneLook';
+export * from './prBurst';
+export * from './kingdom/kingdomLayout';
+export * from './kingdom/kingdomTypes';
+export { default as KingdomWorld } from './KingdomWorld';

@@ -1,4 +1,7 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import * as apiClient from 'api-client';
 import { buildSessionSummary, toAiFacts } from 'core';
 
@@ -105,5 +108,54 @@ describe('SessionSummary: Campaign card (FR-10.5)', () => {
       <SessionSummary client={fakeClient} summary={summary} aiFacts={aiFacts} unitPreference="metric" onDone={jest.fn()} campaignSection={<></>} />,
     );
     expect(getByTestId('session-summary-campaign')).toBeTruthy();
+  });
+
+  describe('3D body intro and PR celebration', () => {
+    const originalOs = Platform.OS;
+    afterEach(() => {
+      Platform.OS = originalOs;
+      (useReducedMotion as jest.Mock).mockReturnValue(false);
+    });
+
+    test('heats each muscle by its share of the work and plays the intro orbit', async () => {
+      mockedApiClient.getSessionInsights.mockResolvedValue({ data: null, error: 'fallback' });
+      const { getByTestId } = renderSummary();
+      const model = getByTestId('mock-body-model');
+      expect(model.props.regionIntensity).toEqual({ quadriceps: 1, glutes: 0.5 });
+      expect(model.props.introOrbit).toBe(true);
+      await waitFor(() => expect(mockedApiClient.getSessionInsights).toHaveBeenCalled());
+    });
+
+    test('without new PRs the end of the intro shows no badge', async () => {
+      mockedApiClient.getSessionInsights.mockResolvedValue({ data: null, error: 'fallback' });
+      const { getByTestId, queryByTestId } = renderSummary();
+      act(() => getByTestId('mock-body-model').props.onIntroFinished());
+      expect(queryByTestId('session-summary-pr-badge')).toBeNull();
+      await waitFor(() => expect(mockedApiClient.getSessionInsights).toHaveBeenCalled());
+    });
+
+    test('with new PRs the badge and a success haptic follow the intro', async () => {
+      Platform.OS = 'ios';
+      mockedApiClient.getSessionInsights.mockResolvedValue({ data: null, error: 'fallback' });
+      const { getByTestId, queryByTestId } = render(
+        <SessionSummary client={fakeClient} summary={summary} aiFacts={aiFacts} unitPreference="metric" newPrCount={2} onDone={jest.fn()} />,
+      );
+      expect(queryByTestId('session-summary-pr-badge')).toBeNull();
+      act(() => getByTestId('mock-body-model').props.onIntroFinished());
+      expect(getByTestId('session-summary-pr-badge')).toBeTruthy();
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
+      await waitFor(() => expect(mockedApiClient.getSessionInsights).toHaveBeenCalled());
+    });
+
+    test('under reduced motion there is no orbit and the PR badge shows at once', async () => {
+      (useReducedMotion as jest.Mock).mockReturnValue(true);
+      mockedApiClient.getSessionInsights.mockResolvedValue({ data: null, error: 'fallback' });
+      const { getByTestId } = render(
+        <SessionSummary client={fakeClient} summary={summary} aiFacts={aiFacts} unitPreference="metric" newPrCount={1} onDone={jest.fn()} />,
+      );
+      expect(getByTestId('mock-body-model').props.introOrbit).toBe(false);
+      expect(getByTestId('session-summary-pr-badge')).toBeTruthy();
+      await waitFor(() => expect(mockedApiClient.getSessionInsights).toHaveBeenCalled());
+    });
   });
 });

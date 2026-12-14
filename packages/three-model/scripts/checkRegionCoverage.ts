@@ -1,10 +1,11 @@
 // Asset check for the vendored mesh against ../src/muscleRegions.ts: loads
-// assets/body-model.glb, normalizes it with the same
+// assets/body-model.glb (or the file named as the first argument, e.g.
+// assets/body-model-female.glb), normalizes it with the same
 // src/shared/meshNormalization.ts the app uses, and reports each region
 // mesh's vertex count and the model's overall size. Run after rebuilding
 // the mesh (scripts/buildAnatomyMesh.py) or changing the region list:
 //
-//   npx tsx packages/three-model/scripts/checkRegionCoverage.ts
+//   npx tsx packages/three-model/scripts/checkRegionCoverage.ts [<asset.glb>]
 //
 // Exits non-zero if a region has no mesh (its highlight would be invisible
 // and it could never be tapped) or a `region-` mesh names an unknown region.
@@ -19,7 +20,7 @@ import { REGION_MESH_PREFIX, regionIdFromMeshName } from '../src/interactionCont
 import { MUSCLE_REGION_IDS } from '../src/muscleRegions';
 import { normalizeBodyScene } from '../src/shared/meshNormalization';
 
-const glbPath = path.resolve(__dirname, '../assets/body-model.glb');
+const glbPath = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../assets/body-model.glb');
 const buffer = readFileSync(glbPath);
 
 new GLTFLoader().parse(

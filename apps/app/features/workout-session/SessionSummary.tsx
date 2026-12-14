@@ -1,11 +1,22 @@
 import { getSessionInsights, type GymSupabaseClient } from 'api-client';
-import { formatWeight, type SessionAiFacts, type SessionSummary as SessionSummaryData, type SummaryText, type UnitPreference } from 'core';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  formatWeight,
+  musclesWorkedIntensity,
+  type SessionAiFacts,
+  type SessionSummary as SessionSummaryData,
+  type SummaryText,
+  type UnitPreference,
+} from 'core';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BodyModel } from 'three-model';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { BodyModel, type BodyModelHandle } from 'three-model';
 
 import { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
+import { haptic } from '../../components/fx/haptics';
+import { useMotion } from '../../components/fx/motion';
+import { useBodyVariant } from '../profile/BodyVariantContext';
 import { colors } from '../../theme/theme';
 
 export interface SessionSummaryProps {
@@ -15,6 +26,8 @@ export interface SessionSummaryProps {
   unitPreference: UnitPreference;
   /** New-PR cards, rendered under "New personal records". */
   prSection?: ReactNode;
+  /** How many new PRs this session set; above 0 the 3D body celebrates them after its intro. */
+  newPrCount?: number;
   /** Progression suggestion cards (accept/decline), rendered under "Next session". */
   progressionSection?: ReactNode;
   /** FR-10.5: the Campaign reward card, only when the Campaign is on. */
@@ -53,13 +66,27 @@ export default function SessionSummary({
   aiFacts,
   unitPreference,
   prSection,
+  newPrCount = 0,
   progressionSection,
   campaignSection,
   onDone,
   testID = 'session-suggestions-review',
   doneTestID = 'session-suggestions-done',
 }: SessionSummaryProps) {
+  const body = useBodyVariant();
+  const { reduced } = useMotion();
   const [ai, setAi] = useState<AiState>({ status: 'loading' });
+  const bodyModel = useRef<BodyModelHandle>(null);
+  const regionIntensity = useMemo(() => musclesWorkedIntensity(summary.musclesWorked), [summary.musclesWorked]);
+  // Under reduced motion there is no fly-around or burst (NFR-5): the PR
+  // badge shows straight away instead of after the intro.
+  const [celebrated, setCelebrated] = useState(reduced && newPrCount > 0);
+  const handleIntroFinished = useCallback(() => {
+    if (newPrCount <= 0) return;
+    bodyModel.current?.celebrate();
+    haptic('success');
+    setCelebrated(true);
+  }, [newPrCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,8 +164,24 @@ export default function SessionSummary({
         <Section title="What it worked" testID="session-summary-muscles">
           <View style={styles.body}>
             <ThreeErrorBoundary label="SessionSummary" fallback={() => null}>
-              <BodyModel activeExerciseMuscles={summary.bodyHighlight} />
+              <BodyModel
+                ref={bodyModel}
+                regionIntensity={regionIntensity}
+                variant={body}
+                introOrbit={!reduced}
+                onIntroFinished={handleIntroFinished}
+              />
             </ThreeErrorBoundary>
+            {celebrated ? (
+              <Animated.View
+                entering={reduced ? undefined : ZoomIn.springify()}
+                style={styles.prBadge}
+                pointerEvents="none"
+                testID="session-summary-pr-badge"
+              >
+                <Text style={styles.prBadgeText}>{`${newPrCount} new PR${newPrCount === 1 ? '' : 's'}`}</Text>
+              </Animated.View>
+            ) : null}
           </View>
           {topMuscles.map((m) => (
             <View key={m.key} style={styles.muscleRow} testID={`session-summary-muscle-${m.key}`}>
@@ -232,7 +275,17 @@ const styles = StyleSheet.create({
   badgeGood: { backgroundColor: colors.successDim, color: colors.success },
   badgeHold: { backgroundColor: colors.warnDim, color: colors.warn },
   skipped: { fontSize: 12, color: colors.faint, marginTop: 6 },
-  body: { height: 260, marginBottom: 8, borderRadius: 16, overflow: 'hidden', backgroundColor: '#161a20' },
+  body: { height: 340, marginBottom: 8, borderRadius: 16, overflow: 'hidden', backgroundColor: '#161a20' },
+  prBadge: {
+    position: 'absolute',
+    top: 12,
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.accent,
+  },
+  prBadgeText: { color: colors.accentInk, fontWeight: '900', fontSize: 13, letterSpacing: 0.4, textTransform: 'uppercase' },
   muscleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   muscleName: { width: 100, fontSize: 13, color: colors.text, fontWeight: '600' },
   muscleTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginHorizontal: 8 },

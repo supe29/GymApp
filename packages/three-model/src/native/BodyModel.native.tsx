@@ -15,27 +15,15 @@
 // the exact same interactionReducer/gestureMath functions the web adapter
 // does, not a reimplementation) rather than an empirically verified one.
 import { Canvas } from '@react-three/fiber/native';
-import {
-  forwardRef,
-  useCallback,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react';
+import { forwardRef, useRef, useState } from 'react';
 import { PanResponder, View, type GestureResponderEvent } from 'react-native';
 
 import type { BodyModelHandle, BodyModelProps } from '../BodyModelTypes';
 import { dragDeltaToRotation, pinchDeltaToZoom } from '../gestureMath';
-import {
-  defaultInteractionState,
-  interactionReducer,
-  type InteractionAction,
-  type InteractionState,
-} from '../interactionContract';
-import { MUSCLE_REGION_IDS } from '../muscleRegions';
 import type { PlacedLabel } from '../regionLabels';
 import BodyModelScene from '../shared/BodyModelScene';
 import RegionLabelOverlay from '../shared/RegionLabelOverlay';
+import { useBodyModelController } from '../shared/useBodyModelController';
 
 function touchDistance(touches: readonly { pageX: number; pageY: number }[]): number | null {
   if (touches.length < 2) return null;
@@ -44,41 +32,16 @@ function touchDistance(touches: readonly { pageX: number; pageY: number }[]): nu
 }
 
 const BodyModel = forwardRef<BodyModelHandle, BodyModelProps>(function BodyModel(
-  { onSelectionChange, onInteractionStateChange, activeExerciseMuscles, regionIntensity, regionLabels },
+  { activeExerciseMuscles, regionIntensity, regionLabels, variant, quality, ...controllerProps },
   ref,
 ) {
-  const [state, setState] = useState<InteractionState>(defaultInteractionState());
+  const { state, dispatch, introActive, introCameraRef, finishIntro, burstKey } = useBodyModelController(
+    controllerProps,
+    ref,
+  );
   const [labels, setLabels] = useState<PlacedLabel[]>([]);
   const lastTouch = useRef<{ x: number; y: number } | null>(null);
   const lastPinchDistance = useRef<number | null>(null);
-
-  // The latest state, read synchronously by dispatch so the parent
-  // callbacks run outside React's setState updater (calling them inside it
-  // updated the parent screen mid-render).
-  const stateRef = useRef(state);
-
-  const dispatch = useCallback(
-    (action: InteractionAction) => {
-      const prev = stateRef.current;
-      const next = interactionReducer(prev, action, MUSCLE_REGION_IDS, Date.now());
-      stateRef.current = next;
-      setState(next);
-      onInteractionStateChange?.(next);
-      if (action.type === 'select' && next.selection.regionId !== prev.selection.regionId) {
-        onSelectionChange?.(next.selection.regionId);
-      }
-    },
-    [onInteractionStateChange, onSelectionChange],
-  );
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      reset: () => dispatch({ type: 'reset' }),
-      showSide: (side) => dispatch({ type: 'face', side }),
-    }),
-    [dispatch],
-  );
 
   const panResponder = useRef(
     PanResponder.create({
@@ -133,6 +96,10 @@ const BodyModel = forwardRef<BodyModelHandle, BodyModelProps>(function BodyModel
           regionIntensity={regionIntensity}
           regionLabels={regionLabels}
           onLabelLayout={setLabels}
+          variant={variant}
+          quality={quality}
+          intro={{ active: introActive, cameraRef: introCameraRef, onFinished: finishIntro }}
+          burstKey={burstKey}
         />
       </Canvas>
       {regionLabels ? <RegionLabelOverlay labels={labels} /> : null}

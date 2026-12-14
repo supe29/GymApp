@@ -34,6 +34,7 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - FR-4.2: Selecting a muscle group must display a list of exercises in the library that target it (primary or secondary).
 - FR-4.3: Viewing an exercise (from any part of the app) must indicate which muscle group(s) it targets, consistent with the 3D model's taxonomy.
 - FR-4.4: The model must be usable on both web and mobile with equivalent functionality (rotate/zoom, select region, view exercise list).
+- FR-4.5: The 3D model and the exercise demo figure must show a male or a female body. By default the body follows the profile's biological sex (`female` → female body; `male` and `prefer_not_to_say` → male body), and the user can choose either body in their profile. Both bodies have the same selectable regions, behaviour and demo clips (see A-8).
 
 ### 1.5 Workout Logging
 - FR-5.1: A user must be able to log a workout session: for each exercise, log one or more sets with weight and reps (and optionally RPE).
@@ -151,6 +152,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - NFR-5 (Accessibility): Screens must meet baseline accessibility practice (adequate contrast, readable text sizes, screen-reader-friendly labels on non-3D UI); the 3D model itself may rely on visual interaction but must have a non-visual fallback (e.g., a plain list of muscle groups) for users who cannot use it.
 - NFR-6 (Content maintainability): The exercise and food data must be structured so the underlying content (exercise list, muscle tagging, food entries) can be corrected or extended without a full app release.
 - NFR-7 (Auditability): Generated plans and nutrition targets must be explainable — the system must be able to show which inputs (profile fields) produced a given number, for user trust and for debugging.
+- NFR-8 (3D visual quality): Every 3D view must look the same on web and native, apart from optional image-based reflections on web. Every 3D view must support a lower quality tier with no glow, contact shadow or extra lights for devices that can't meet NFR-2. Decorative 3D effects (glow, particles, fly-arounds, idle motion) must never delay or hide data the screen shows, and must never change any training or Campaign number (AI-1, SR-7).
 
 ---
 
@@ -198,6 +200,13 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - UX-8: All numeric health inputs/outputs (weight, calories, macros) must respect the user's chosen unit system consistently across the app.
 - UX-9: Empty states (no workouts logged yet, no weight entries yet, etc.) must guide the user to the first action rather than showing a blank screen.
 - UX-10: The Campaign (FR-10) must be optional: a user can turn it off in their profile, which hides it everywhere. It must never block or slow the core loop (profile → plan → log → track), and has no in-session mini-games — the boss battle is played on the Campaign screens, never inside a workout.
+- UX-11: The session summary (FR-8.4) shows the worked muscles on the 3D body. Each muscle is lit in proportion to its share of the session's weighted sets, and the body opens with a short fly-around that any touch cancels. When the session set new PRs, a one-off celebration (particle burst, "N new PRs" badge, success haptic on native) follows the fly-around. Under reduced motion, the fly-around and particles are skipped and the badge shows at once (NFR-5).
+- UX-12: The Campaign home shows the kingdom as an interactive 3D diorama:
+  - each realm is an island, and each building's look follows its current stage;
+  - a realm's ground and trees reflect how far it is restored, and the Heart Crystal brightens as the whole kingdom is restored;
+  - dragging sideways turns the view and tapping a building opens it;
+  - a building rises when its stage goes up.
+  Under reduced motion, or if 3D can't start, the painted kingdom banner is shown instead. The realm cards remain the screen-reader path to every building (NFR-5).
 
 ---
 
@@ -302,6 +311,18 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - AC-29: Given a generated session with superset pairs, then each pair is two adjacent exercises of the same compound/isolation type, neither works the other's primary muscle, and the plan shows them together as A1/A2 with a reason in "why".
 - AC-30: Given a plan-attached session with a superset, when the user logs a set of A1, then A2 is marked up next and the rest shown is half the FR-5.4 rest; when A2 is skipped, then A1 shows its full FR-5.4 rest as straight sets.
 
+**3D visuals (NFR-8, UX-11, UX-12)**
+- AC-32: Given a completed session that set two new PRs, when the summary opens, then:
+  - the most-worked muscle is lit at full strength and every other worked muscle in proportion to its weighted sets;
+  - the body plays its fly-around, and a "2 new PRs" badge and particle burst follow it;
+  - with reduced motion on, there is no fly-around or burst and the badge is shown immediately;
+  - the summary's numbers are identical in both cases.
+- AC-33: Given a Campaign user whose Armory is at stage 2 and whose other buildings are ruined, when they open the Campaign home, then:
+  - the 3D kingdom shows the Armory as a grown building and the rest as ruins;
+  - tapping the Armory opens its detail screen;
+  - after an upgrade, the building rises when the user returns;
+  - with reduced motion on, the painted banner is shown instead and every building is still reachable from the realm cards.
+
 ---
 
 ## 10. Assumptions
@@ -313,6 +334,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - A-5: "Today's planned session" maps plan days onto the weekdays the user chooses (FR-2.5). A missed session does not push the remaining sessions automatically; the user chooses to do it on a free day, merge it into the next session, or skip it (FR-2.6, resolving OQ-5).
 - A-6: PR calculation uses estimated one-rep-max or straightforward heaviest-weight-for-reps logic; exact formula choice is an open question.
 - A-7: Custom user-created foods are private per-user in V1 (not shared into a global database).
+- A-8: The female body (FR-4.5) is a female-proportioned version of the same Z-Anatomy anatomy (thinner upper-body muscles, narrower waist, wider hips), not a separate female anatomical dataset, because no free female muscle atlas of comparable quality was found. Replacing it with a true female model later needs only a new asset that keeps the same region mesh names. See `/docs/licensing/female-anatomical-mesh-license.md`.
 
 ## 11. Unresolved Concerns / Open Questions
 
@@ -338,3 +360,4 @@ Surfaced by the gamification proposal (FR-10):
 - ~~OQ-15: Game theme and story (e.g. rebuild a city, hero RPG, space colony). The mechanics in FR-10 do not depend on it; it decides names, art and chapter text.~~ **Resolved 2026-11-14**: the *Kingdom Reborn* fantasy RPG, shipped as the **Campaign**. See `/docs/decisions/OQ-15-16-campaign.md`.
 - ~~OQ-16: Whether gamification ships in V1 or after it. `intent.md` does not list it and asks for scope discipline on the core loop, so if approved, `intent.md` must be updated to include it.~~ **Resolved 2026-11-14**: approved for V1 as an opt-in layer; `intent.md` In Scope updated. See `/docs/decisions/OQ-15-16-campaign.md`.
 - OQ-17: Content for Campaign chapters 2–4 (Secrets of the Forest, Wrath of the Fire Titan, The Sky Citadel), their bosses, and the world map beyond Chapter 1. Deferred; V1 shows them as locked.
+

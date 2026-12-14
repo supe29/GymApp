@@ -7,6 +7,7 @@ import {
   getUserEquipmentIds,
   requestAccountDeletion,
   setUserEquipment,
+  signOut,
   updateProfile,
   type EquipmentItemRow,
   type GymSupabaseClient,
@@ -32,7 +33,15 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import RegeneratePlanPrompt from '../plan/RegeneratePlanPrompt';
 import EquipmentChecklist from './EquipmentChecklist';
-import { FITNESS_LEVEL_DISPLAY_LABELS, GOAL_DISPLAY_LABELS, SEX_DISPLAY_LABELS } from './profileLabels';
+import { useRefreshBodyVariant } from './BodyVariantContext';
+import {
+  BODY_MODEL_CHOICES,
+  BODY_MODEL_DISPLAY_LABELS,
+  FITNESS_LEVEL_DISPLAY_LABELS,
+  GOAL_DISPLAY_LABELS,
+  SEX_DISPLAY_LABELS,
+  type BodyModelChoice,
+} from './profileLabels';
 import { colors, placeholderColor } from '../../theme/theme';
 
 export interface EditProfileScreenProps {
@@ -90,11 +99,15 @@ export default function EditProfileScreen({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const [original, setOriginal] = useState<ProfileInput | null>(null);
   const [age, setAge] = useState('');
   const [heightCm, setHeightCm] = useState('');
   const [weightKg, setWeightKg] = useState('');
   const [biologicalSex, setBiologicalSex] = useState<BiologicalSex>('prefer_not_to_say');
+  const [bodyModel, setBodyModel] = useState<BodyModelChoice>('match');
+  const refreshBodyVariant = useRefreshBodyVariant();
   const [fitnessLevel, setFitnessLevel] = useState<FitnessLevel>('beginner');
   const [goal, setGoal] = useState<Goal>('general_fitness');
   const [trainingDaysPerWeek, setTrainingDaysPerWeek] = useState(3);
@@ -124,6 +137,7 @@ export default function EditProfileScreen({
         setHeightCm(String(p.height_cm));
         setWeightKg(String(p.weight_kg));
         setBiologicalSex(p.biological_sex);
+        setBodyModel(p.body_model ?? 'match');
         setFitnessLevel(p.fitness_level);
         setGoal(p.goal);
         setTrainingDaysPerWeek(p.training_days_per_week);
@@ -152,11 +166,13 @@ export default function EditProfileScreen({
       fitness_level: input.fitnessLevel,
       goal: input.goal,
       training_days_per_week: input.trainingDaysPerWeek,
+      body_model: bodyModel === 'match' ? null : bodyModel,
     });
     if (updated.error) {
       setError(updated.error);
       return false;
     }
+    refreshBodyVariant();
     const equipmentResult = await setUserEquipment(client, userId, input.equipmentItemIds);
     if (equipmentResult.error) {
       setError(equipmentResult.error);
@@ -274,6 +290,20 @@ export default function EditProfileScreen({
     onAccountDeleted?.();
   }
 
+  /**
+   * Signs out of this device. `AuthGate` listens for the auth-state change and
+   * swaps back to the sign-in screen, so no navigation is needed here.
+   */
+  async function handleSignOut() {
+    setSignOutError(null);
+    setSigningOut(true);
+    const { error: outError } = await signOut(client);
+    if (outError) {
+      setSigningOut(false);
+      setSignOutError(outError);
+    }
+  }
+
   if (!loaded) {
     return (
       <View style={styles.container}>
@@ -370,6 +400,20 @@ export default function EditProfileScreen({
         ))}
       </View>
 
+      <Text style={styles.label}>Body model</Text>
+      <Text style={styles.hint}>The body shown in the 3D muscle model and exercise demos.</Text>
+      <View style={styles.chipRow}>
+        {BODY_MODEL_CHOICES.map((option) => (
+          <Chip
+            key={option}
+            testID={`edit-profile-body-${option}`}
+            label={BODY_MODEL_DISPLAY_LABELS[option]}
+            selected={bodyModel === option}
+            onPress={() => setBodyModel(option)}
+          />
+        ))}
+      </View>
+
       <Text style={styles.label}>Fitness level</Text>
       <View style={styles.chipRow}>
         {FITNESS_LEVEL_OPTIONS.map((option) => (
@@ -429,6 +473,21 @@ export default function EditProfileScreen({
       {extraSettings}
 
       <Pressable
+        testID="edit-profile-sign-out"
+        style={[styles.button, styles.buttonSecondary]}
+        onPress={handleSignOut}
+        disabled={signingOut}
+        accessibilityRole="button"
+      >
+        <Text style={[styles.buttonText, styles.buttonTextLight]}>{signingOut ? 'Signing out...' : 'Sign out'}</Text>
+      </Pressable>
+      {signOutError ? (
+        <Text testID="edit-profile-sign-out-error" style={styles.error} accessibilityRole="alert">
+          {signOutError}
+        </Text>
+      ) : null}
+
+      <Pressable
         testID="edit-profile-delete-account"
         style={[styles.button, styles.buttonDanger]}
         onPress={() => setShowDeleteConfirm(true)}
@@ -447,6 +506,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontWeight: '900', marginBottom: 12, color: colors.text, letterSpacing: -0.3 },
   body: { fontSize: 15, marginBottom: 24, color: colors.muted, lineHeight: 21 },
   label: { fontSize: 12, fontWeight: '800', marginBottom: 8, marginTop: 18, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  hint: { fontSize: 13, color: colors.muted, marginTop: -4, marginBottom: 8 },
   input: {
     borderWidth: 1,
     borderColor: colors.borderStrong,
