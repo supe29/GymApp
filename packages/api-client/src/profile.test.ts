@@ -22,6 +22,7 @@ const fakeProfile: ProfileRow = {
   unit_preference: 'metric',
   training_weekdays: null,
   plan_preferences: null,
+  body_model: null,
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
 };

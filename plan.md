@@ -91,6 +91,7 @@ Phase 11 ─▶ Phase 12 (Privacy/Security/Safety Hardening)
 Phase 12 ─▶ Phase 13 (Cross-Platform QA & Release Prep)
 Phases 8,10,11 ─▶ Phase 14 (Campaign — Kingdom Reborn)
 Phases 3,5,7 ─▶ Phase 15 (Training Efficiency Rules)
+Phases 4,10,14 ─▶ Phase 16 (3D Visual Upgrade)
 ```
 
 ---
@@ -610,6 +611,49 @@ Phase 5 (generator), Phase 7 (session screen and rest timer), Phase 3 (muscle an
 
 ---
 
+## Phase 16 — 3D Visual Upgrade (body model, summary celebration, 3D kingdom)
+
+### Goal
+Make the app look better by adding targeted three.js moments on top of the existing 2D UI, not by rendering whole screens in WebGL. (NFR-8, UX-11, UX-12, AC-32 and AC-33.) Everything is built within the existing ADR-3 architecture: one shared scene file per view, a thin web adapter (`@react-three/fiber`) and native adapter (`expo-gl`), and pure, parity-tested modules for every number either renderer draws. Visuals never change a training or Campaign number (AI-1, SR-7).
+
+### Files to create/modify
+- `/packages/three-model/src/sceneLook.ts` (new, pure): `QualityTier` (`high` | `low`), the light rig for each tier, the material finish, `glowIntensity` and `contactShadowPixels`.
+- `/packages/three-model/src/shared/SceneLighting.tsx` (new):
+  - the rig for each tier, plus a contact shadow made from a `DataTexture` (so it works without a DOM canvas on native);
+  - image-based reflections (`RoomEnvironment`/PMREM) on web only.
+- `/packages/three-model/src/shared/sceneStyle.ts`: `prepareMaterials` and `applyTint` take the tier; highlighted regions get an emissive glow in place of a bloom pass.
+- `/packages/three-model/src/interactionContract.ts`: `introOrbitCamera` and `introOrbitFinished` (pure keyframes that end on the default camera), and a `setCamera` action so a gesture takes over mid-orbit from the pose shown.
+- `/packages/three-model/src/prBurst.ts` (new, pure: seeded particles) and `/shared/PrBurstEffect.tsx` (new).
+- `/packages/three-model/src/shared/useBodyModelController.ts` (new):
+  - the reducer state, imperative handle (`reset`, `showSide` and a new `celebrate`), intro hand-over and burst key;
+  - shared by both `BodyModel` adapters, which now only capture gestures.
+- `/packages/three-model/src/kingdom/` (new):
+  - `kingdomLayout.ts` (pure): islands, building parts for each stage, trees, the Heart Crystal glow, camera, rise animation and `buildingsThatRose`;
+  - `KingdomScene.tsx` (shared): procedural low-poly geometry only, so no new asset licence is needed;
+  - `web/KingdomWorld.web.tsx` and `native/KingdomWorld.native.tsx`, plus the `/src/KingdomWorld.tsx` dispatcher.
+- `/packages/core/src/progress/sessionSummary.ts`: `musclesWorkedIntensity` (display only, derived from `musclesWorked`).
+- `/apps/app/features/workout-session/SessionSummary.tsx`:
+  - `regionIntensity` heat, the intro orbit and a taller canvas;
+  - a `newPrCount` prop that drives the burst, badge and haptic after the intro;
+  - fed by `SessionScreen.tsx` and `FreeformSessionScreen.tsx`.
+- `/apps/app/features/campaign/KingdomScreen.tsx`: `KingdomWorld` replaces the top banner. The painted `SceneBanner` is the fallback under reduced motion or a `ThreeErrorBoundary` failure.
+
+### Tests
+- Unit (three-model): `sceneLook`, `prBurst`, the intro orbit and `setCamera`, and `kingdomLayout`. The cross-renderer parity suite gains the intro orbit and hand-over, PR burst and kingdom layout and camera.
+- Unit (core): `musclesWorkedIntensity`.
+- App:
+  - summary: intensity, intro, PR badge and haptic after the intro, and the reduced-motion path;
+  - Kingdom: stages passed to the diorama, a tap opening a building, ignoring unknown keys, and the reduced-motion banner.
+- Manual: Expo web in Chrome (Muscle Explorer, Body progress, summary with a PR, Campaign home), and a mid- and low-end Android device for NFR-2 load time and the `low` tier.
+
+### Acceptance criteria
+AC-32 and AC-33 pass on web, iOS and Android. The parity suite is green. NFR-2 still holds on the reference devices, using the `low` tier where needed.
+
+### Dependencies
+Phase 4 (3D contract and adapters), Phase 10 (session summary facts, PRs), Phase 14 (Campaign view and ledger-derived stages). OQ-17 (chapters 2–4 and the world map) is unaffected and stays open: the diorama shows only the Chapter 1 kingdom.
+
+---
+
 ## Cross-Cutting Risks
 
 - **R-1 (3D asset dependency)**: The muscle-model mesh is a licensed or commissioned external asset; delivery delay or licensing issues directly block Phase 4 and everything downstream of it (plan browsing, exercise detail views). Mitigated by Phase 0.5's go/no-go gate, which surfaces licensing problems before Phase 4 implementation starts rather than mid-build.
@@ -673,6 +717,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-3.1, 3.2 | Phase 6 | |
 | FR-3.3 (no meals/recipes generated) | Phase 6 | Negative requirement — satisfied by not building a meal/recipe generator; no dedicated test beyond absence of that feature surface. |
 | FR-4.1–4.4 | Phase 4 | FR-4.4 parity now has measurable acceptance criteria (this revision). |
+| FR-4.5 (male/female body) | Phase 4 (`body-model-female.glb`/`body-demo-female.glb` from `packages/three-model/scripts/buildFemaleMesh.py`; `variant` prop on `BodyModel`/`DemoFigure`), Phase 2 (`profiles.body_model`, migration 0015; Edit Profile "Body model" choice), `packages/core/src/profile/bodyModel.ts` | Added after Phase 14. Female body is a proportioned approximation (spec.md A-8); its asset went through its own Phase 0.5 go/no-go. |
 | FR-5.1–5.5 | Phase 7 | |
 | FR-6.1–6.3 | Phase 8 | |
 | FR-7.1–7.4 | Phase 9 | FR-7.1/7.4 now explicitly split into native/browser paths (this revision). |
@@ -699,6 +744,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | NFR-5 (accessibility) | Phase 4 (fallback), Phase 13 (audit) | |
 | NFR-6 (content maintainability) | Phase 3, Phase 9, Phase 0.5 (maintenance-owner requirement) | |
 | NFR-7 (auditability) | Phase 5, Phase 6 | |
+| NFR-8 (3D visual quality and parity) | Phase 16 | Quality tiers in `sceneLook.ts`; the `low` tier is the NFR-2 fallback before ADR-3's static image map. |
 
 ### Data Requirements (DR)
 
@@ -726,6 +772,8 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | UX-8 (unit consistency) | Phase 6 (`packages/core/src/units/`), consumed by Phase 9, Phase 10 | Previously implemented ad hoc per screen; consolidated into one shared utility this revision. |
 | UX-9 | Phase 11 | |
 | UX-10 (optional Campaign) | Phase 14 | |
+| UX-11 (summary 3D heat, fly-around, PR celebration) | Phase 16 | |
+| UX-12 (3D kingdom diorama) | Phase 16 | Painted banner fallback under reduced motion. |
 
 ### Privacy & Security Requirements (PR)
 
@@ -776,6 +824,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | AC-31 | Phase 11 (Body progress screen, week mode) |
 | AC-23–AC-27 | Phase 14 |
 | AC-28–AC-30 | Phase 15 |
+| AC-32, AC-33 | Phase 16 |
 
 ## Previously Unowned Requirements (Now Addressed in This Revision)
 

@@ -4,6 +4,7 @@ import {
   CHAPTERS,
   currentChapter,
   heroClassInfo,
+  isBuildingKey,
   MAX_STAGE,
   REALMS,
   STAGE_NAMES,
@@ -13,8 +14,12 @@ import {
   type BuildingStage,
 } from 'core';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useMemo } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue, ZoomIn } from 'react-native-reanimated';
+import { KingdomWorld, type KingdomRealmInput } from 'three-model';
+
+import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
 
 import { ART_RATIO, CAMPAIGN_ART, realmRestoration } from './art';
 import BuildingArt from './BuildingArt';
@@ -80,6 +85,33 @@ export default function KingdomScreen({ view, onOpenBuilding, onOpenHero, onEnte
   let order = 0;
   const next = () => staggerIn(order++, reduced);
 
+  // The 3D diorama reads the stages the ledger already gave us; it never
+  // changes a Campaign number (Phase 14 visual-polish rule).
+  const kingdomRealms = useMemo<KingdomRealmInput[]>(
+    () =>
+      REALMS.map((realm) => ({
+        key: realm.key,
+        name: realm.name,
+        color: realm.color,
+        buildings: buildingsInRealm(realm.key).map((b) => ({ key: b.key, name: b.name, stage: stageOf(view.stages, b.key) })),
+      })),
+    [view.stages],
+  );
+
+  const banner = (
+    <SceneBanner
+      source={CAMPAIGN_ART.kingdom}
+      aspectRatio={ART_RATIO.kingdom}
+      kicker={`Chapter ${chapter.number}`}
+      title={chapter.title}
+      particles="kingdom"
+      particleCount={16}
+      scrollY={scrollY}
+      accessibilityLabel="Your kingdom"
+      testID="campaign-banner-kingdom"
+    />
+  );
+
   return (
     <View style={s.screen}>
       <LinearGradient colors={campaignGradients.sky} style={StyleSheet.absoluteFill} />
@@ -90,17 +122,33 @@ export default function KingdomScreen({ view, onOpenBuilding, onOpenHero, onEnte
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <SceneBanner
-          source={CAMPAIGN_ART.kingdom}
-          aspectRatio={ART_RATIO.kingdom}
-          kicker={`Chapter ${chapter.number}`}
-          title={chapter.title}
-          particles="kingdom"
-          particleCount={16}
-          scrollY={scrollY}
-          accessibilityLabel="Your kingdom"
-          testID="campaign-banner-kingdom"
-        />
+        {reduced ? (
+          // NFR-5: under reduced motion the still painting stands in for the moving 3D kingdom.
+          banner
+        ) : (
+          <View style={styles.world} testID="campaign-kingdom-3d">
+            {/* The realm cards below offer the same buildings to screen readers, so the canvas is hidden from them. */}
+            <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <ThreeErrorBoundary label="KingdomWorld" fallback={() => banner}>
+                <KingdomWorld
+                  realms={kingdomRealms}
+                  maxStage={MAX_STAGE}
+                  onSelectBuilding={(key) => {
+                    if (isBuildingKey(key)) onOpenBuilding(key);
+                  }}
+                />
+              </ThreeErrorBoundary>
+            </View>
+            <LinearGradient colors={campaignGradients.bannerFade} style={styles.worldFade} pointerEvents="none" />
+            <View style={styles.worldTitle} pointerEvents="none">
+              <Text style={s.kicker}>{`Chapter ${chapter.number}`}</Text>
+              <Text style={s.title} accessibilityRole="header">
+                {chapter.title}
+              </Text>
+              <Text style={styles.worldHint}>Drag to turn · tap a building</Text>
+            </View>
+          </View>
+        )}
 
         {view.quiet ? (
           <Animated.View entering={next()} style={s.glassPanel} testID="campaign-welcome-back">
@@ -275,6 +323,17 @@ export default function KingdomScreen({ view, onOpenBuilding, onOpenHero, onEnte
 }
 
 const styles = StyleSheet.create({
+  world: {
+    height: 320,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(232,182,76,0.22)',
+    backgroundColor: 'rgba(17,13,34,0.6)',
+  },
+  worldFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 110 },
+  worldTitle: { position: 'absolute', left: 16, right: 16, bottom: 14 },
+  worldHint: { color: campaignColors.muted, fontSize: 11, marginTop: 4 },
   emblem: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff3cf' },
   emblemText: { color: '#2a1d00', fontSize: 24, fontFamily: 'Cinzel_700Bold' },
   checkDot: {

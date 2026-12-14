@@ -1,4 +1,4 @@
-// Typed bindings for the schema created by /supabase/migrations/0001-0013.
+// Typed bindings for the schema created by /supabase/migrations/0001-0015.
 //
 // Hand-authored to match those migrations exactly, because generating this
 // file the normal way (`supabase gen types typescript --local`) requires a
@@ -32,16 +32,19 @@ export interface Database {
           training_weekdays: number[] | null;
           /** FR-2.7 split preference (0012); shape validated by core validPlanPreferences. */
           plan_preferences: { split: string; days?: { focus: string[]; core: boolean }[] } | null;
+          /** FR-4.5 body shown by the 3D model (0015); null = derived from biological_sex. */
+          body_model: 'male' | 'female' | null;
           created_at: string;
           updated_at: string;
         };
         Insert: Omit<
           Database['public']['Tables']['profiles']['Row'],
-          'created_at' | 'updated_at' | 'unit_preference' | 'training_weekdays' | 'plan_preferences'
+          'created_at' | 'updated_at' | 'unit_preference' | 'training_weekdays' | 'plan_preferences' | 'body_model'
         > & {
           unit_preference?: 'metric' | 'imperial';
           training_weekdays?: number[] | null;
           plan_preferences?: { split: string; days?: { focus: string[]; core: boolean }[] } | null;
+          body_model?: 'male' | 'female' | null;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
         Relationships: never[];

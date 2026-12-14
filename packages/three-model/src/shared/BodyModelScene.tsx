@@ -19,14 +19,17 @@
 // platforms), which is why this file stays platform-agnostic.
 
 import { useLoader, useFrame, type ThreeEvent } from '@react-three/fiber';
-import { Suspense, useCallback, useMemo, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import type { BodyModelProps } from '../BodyModelTypes';
+import type { BodyModelProps, BodyVariant } from '../BodyModelTypes';
 import {
   cameraStateToFraming,
+  introOrbitCamera,
+  introOrbitFinished,
   regionIdFromMeshName,
+  type CameraState,
   type InteractionState,
   type RegionId,
 } from '../interactionContract';
@@ -45,10 +48,18 @@ import {
 } from '../regionLabels';
 import { regionPulsePeakOpacity } from '../pulseAnimation';
 import { TARGET_HEIGHT, normalizeBodyScene } from './meshNormalization';
+import { DEFAULT_QUALITY_TIER, type QualityTier } from '../sceneLook';
+import PrBurstEffect from './PrBurstEffect';
+import SceneLighting from './SceneLighting';
 import { applyTint, exerciseTint, prepareMaterials, useAssetUri } from './sceneStyle';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const BODY_MODEL_ASSET = require('../../assets/body-model.glb');
+// Static requires so the bundler ships both; only the shown one is downloaded.
+const BODY_MODEL_ASSETS: Record<BodyVariant, number> = {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  male: require('../../assets/body-model.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  female: require('../../assets/body-model-female.glb'),
+};
 
 /** Tint strength for a selected region (0 = base color, 1 = full highlight). */
 const SELECTED_TINT = 0.9;
@@ -64,6 +75,9 @@ interface BodyMeshProps {
   regionLabels?: BodyModelProps['regionLabels'];
   onLabelLayout?: (labels: PlacedLabel[]) => void;
   onRegionTap: (regionId: RegionId | null) => void;
+  quality: QualityTier;
+  /** Set once the mesh is on screen (the intro orbit waits for it). */
+  loadedRef: MutableRefObject<boolean>;
 }
 
 interface RegionAnchor {
@@ -116,12 +130,17 @@ function BodyMeshLoader({
   regionLabels,
   onLabelLayout,
   onRegionTap,
+  quality,
+  loadedRef,
 }: BodyMeshProps & { uri: string }) {
   const gltf = useLoader(GLTFLoader, uri);
+  useEffect(() => {
+    loadedRef.current = true;
+  }, [loadedRef]);
   const { scene, regionMaterials } = useMemo(() => {
     const normalized = normalizeBodyScene(gltf.scene);
-    return { scene: normalized, regionMaterials: prepareMaterials(normalized) };
-  }, [gltf]);
+    return { scene: normalized, regionMaterials: prepareMaterials(normalized, quality) };
+  }, [gltf, quality]);
   const anchors = useMemo(() => regionAnchors(scene), [scene]);
 
   const peakByRegion = useMemo(
@@ -148,13 +167,13 @@ function BodyMeshLoader({
         let tint = heatByRegion[i];
         if (regionId === selectedRegionId) tint = -SELECTED_TINT;
         else if (i === hoveredRegionIndex.current && tint === 0) tint = -HOVER_TINT;
-        applyTint(material, tint);
+        applyTint(material, tint, quality);
         return;
       }
       let tint = exerciseTint(frameState.clock.elapsedTime, peakByRegion[i]);
       if (regionId === selectedRegionId) tint = Math.max(tint, SELECTED_TINT);
       else if (i === hoveredRegionIndex.current && tint === 0) tint = HOVER_TINT;
-      applyTint(material, tint);
+      applyTint(material, tint, quality);
     });
   });
 
@@ -226,12 +245,12 @@ function BodyMeshLoader({
   );
 }
 
-function BodyMesh(props: BodyMeshProps) {
-  const uri = useAssetUri(BODY_MODEL_ASSET);
+function BodyMesh({ variant, ...props }: BodyMeshProps & { variant: BodyVariant }) {
+  const uri = useAssetUri(BODY_MODEL_ASSETS[variant]);
   if (!uri) return null;
   return (
     <Suspense fallback={null}>
-      <BodyMeshLoader uri={uri} {...props} />
+      <BodyMeshLoader key={uri} uri={uri} {...props} />
     </Suspense>
   );
 }
@@ -251,9 +270,29 @@ const MIN_ASPECT_FOR_FULL_WIDTH = 0.5;
  */
 const FRAMING_SCALE = 0.82;
 
-function CameraRig({ cameraState }: { cameraState: InteractionState['camera'] }) {
-  useFrame(({ camera, size }) => {
-    const framing = cameraStateToFraming(cameraState);
+interface CameraRigProps {
+  cameraState: InteractionState['camera'];
+  intro?: SceneIntro;
+  loadedRef: MutableRefObject<boolean>;
+}
+
+function CameraRig({ cameraState, intro, loadedRef }: CameraRigProps) {
+  const introStartedAt = useRef<number | null>(null);
+  const introFinished = useRef(false);
+  useFrame(({ camera, size, clock }) => {
+    let shown: CameraState = cameraState;
+    if (intro?.active) {
+      // Hold the opening pose until the mesh is in, then play the orbit.
+      if (loadedRef.current && introStartedAt.current === null) introStartedAt.current = clock.elapsedTime;
+      const elapsed = introStartedAt.current === null ? 0 : clock.elapsedTime - introStartedAt.current;
+      shown = introOrbitCamera(elapsed);
+      intro.cameraRef.current = shown;
+      if (introOrbitFinished(elapsed) && !introFinished.current) {
+        introFinished.current = true;
+        intro.onFinished();
+      }
+    }
+    const framing = cameraStateToFraming(shown);
     const aspect = size.height > 0 ? size.width / size.height : 1;
     const spherical = new THREE.Spherical(
       framing.distance * FRAMING_SCALE * Math.max(1, MIN_ASPECT_FOR_FULL_WIDTH / aspect),
@@ -267,6 +306,14 @@ function CameraRig({ cameraState }: { cameraState: InteractionState['camera'] })
   return null;
 }
 
+/** The intro orbit as driven by shared/useBodyModelController.ts. */
+export interface SceneIntro {
+  active: boolean;
+  /** Written every frame with the camera shown, for a gesture to take over from. */
+  cameraRef: MutableRefObject<CameraState | null>;
+  onFinished: () => void;
+}
+
 export interface BodyModelSceneProps {
   state: InteractionState;
   onRegionTap: (regionId: RegionId | null) => void;
@@ -275,6 +322,13 @@ export interface BodyModelSceneProps {
   regionLabels?: BodyModelProps['regionLabels'];
   /** Receives the on-model label layout whenever it changes (see ../regionLabels.ts). */
   onLabelLayout?: (labels: PlacedLabel[]) => void;
+  variant?: BodyVariant;
+  quality?: QualityTier;
+  /** Image-based reflections; the web adapter turns this on (see SceneLighting). */
+  environment?: boolean;
+  intro?: SceneIntro;
+  /** Incremented to fire the PR burst (BodyModelHandle.celebrate); 0 = never. */
+  burstKey?: number;
 }
 
 export default function BodyModelScene({
@@ -284,20 +338,28 @@ export default function BodyModelScene({
   regionIntensity,
   regionLabels,
   onLabelLayout,
+  variant = 'male',
+  quality = DEFAULT_QUALITY_TIER,
+  environment = false,
+  intro,
+  burstKey = 0,
 }: BodyModelSceneProps) {
+  const loadedRef = useRef(false);
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#7d838c', 1.6]} />
-      <directionalLight position={[2, 4, 3]} intensity={1.6} />
-      <directionalLight position={[-3, 2, -3]} intensity={0.8} />
-      <CameraRig cameraState={state.camera} />
+      <SceneLighting quality={quality} environment={environment} />
+      <CameraRig cameraState={state.camera} intro={intro} loadedRef={loadedRef} />
+      <PrBurstEffect burstKey={burstKey} />
       <BodyMesh
+        variant={variant}
         selectedRegionId={state.selection.regionId}
         activeExerciseMuscles={activeExerciseMuscles}
         regionIntensity={regionIntensity}
         regionLabels={regionLabels}
         onLabelLayout={onLabelLayout}
         onRegionTap={onRegionTap}
+        quality={quality}
+        loadedRef={loadedRef}
       />
     </>
   );

@@ -121,6 +121,14 @@ readiness review — see plan.md Phase 12/13.
       on reference devices" item above, which already covers it; no other
       performance-sensitive surface (list rendering, chart rendering) has
       been profiled on real hardware either.
+- [ ] **Phase 16 3D visuals on native** — the high-tier rig, emissive glow,
+      contact shadow, summary intro orbit, PR particle burst
+      (`THREE.Points` size on expo-gl) and the Campaign kingdom diorama
+      (`kingdom/native/KingdomWorld.native.tsx`: horizontal-only pan
+      claiming inside the Campaign scroll view, taps reaching the canvas)
+      have only been type-checked and unit/parity-tested here. Run them on
+      a real iOS and Android device, check NFR-2 load time with the `high`
+      tier, and fall back to `quality="low"` where it isn't met (NFR-8).
 
 ## How to use this list
 

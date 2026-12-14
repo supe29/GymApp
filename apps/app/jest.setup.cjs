@@ -11,9 +11,24 @@ jest.mock('three-model', () => {
   return {
     DemoFigure: (props) =>
       react.createElement(rn.View, { testID: 'mock-demo-figure', clip: props.clip, paused: props.paused, muscles: props.muscles }),
+    // Tests read realms/stages from the props and call onSelectBuilding directly.
+    KingdomWorld: (props) =>
+      react.createElement(rn.View, {
+        testID: 'mock-kingdom-world',
+        realms: props.realms,
+        maxStage: props.maxStage,
+        onSelectBuilding: props.onSelectBuilding,
+      }),
     BodyModel: react.forwardRef((props, ref) => {
-      react.useImperativeHandle(ref, () => ({ reset: () => {}, showSide: () => {} }));
-      return react.createElement(rn.View, { testID: 'mock-body-model', regionLabels: props.regionLabels });
+      react.useImperativeHandle(ref, () => ({ reset: () => {}, showSide: () => {}, celebrate: () => {} }));
+      // introOrbit/onIntroFinished pass through so tests can play the intro's end.
+      return react.createElement(rn.View, {
+        testID: 'mock-body-model',
+        regionLabels: props.regionLabels,
+        regionIntensity: props.regionIntensity,
+        introOrbit: props.introOrbit,
+        onIntroFinished: props.onIntroFinished,
+      });
     }),
   };
 });

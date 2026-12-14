@@ -329,6 +329,7 @@ export default function FreeformSessionScreen({
         testID="freeform-session-pr-review"
         doneTestID="freeform-session-pr-review-done"
         campaignSection={campaignReward ? <CampaignRewardCard reward={campaignReward} /> : undefined}
+        newPrCount={newPrCards.length}
         prSection={
           newPrCards.length > 0
             ? newPrCards.map((card) => (
@@ -353,80 +354,82 @@ export default function FreeformSessionScreen({
   );
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, styles.content]} testID="freeform-session-screen">
-      <View style={styles.header}>
-        <Text style={s.eyebrow}>Freeform workout</Text>
-        <Text style={styles.headerTitle}>Build as you go</Text>
-      </View>
+    <View style={s.screen}>
+      <ScrollView style={s.screen} contentContainerStyle={[s.content, styles.content]} testID="freeform-session-screen">
+        <View style={styles.header}>
+          <Text style={s.eyebrow}>Freeform workout</Text>
+          <Text style={styles.headerTitle}>Build as you go</Text>
+        </View>
 
-      {error ? (
-        <View style={styles.errorBox}>
-          <Text testID="freeform-session-error" style={styles.errorText} accessibilityRole="alert">
-            {error}
+        {error ? (
+          <View style={styles.errorBox}>
+            <Text testID="freeform-session-error" style={styles.errorText} accessibilityRole="alert">
+              {error}
+            </Text>
+          </View>
+        ) : null}
+
+        {slots.length === 0 ? (
+          <Text testID="freeform-session-empty" style={styles.empty}>
+            Add an exercise to get started.
           </Text>
-        </View>
-      ) : null}
+        ) : null}
 
-      {slots.length === 0 ? (
-        <Text testID="freeform-session-empty" style={styles.empty}>
-          Add an exercise to get started.
-        </Text>
-      ) : null}
+        {slots.map((slot, index) => (
+          <View key={slot.exerciseId} style={s.card}>
+            <SetLogger
+              exerciseId={slot.exerciseId}
+              exerciseName={slot.exerciseName}
+              eyebrow={`Exercise ${index + 1}`}
+              loggedSets={slot.loggedSets}
+              onLogSet={(input) => handleLogSet(slot.exerciseId, input)}
+              onRetrySet={handleRetrySet}
+              onDeleteSet={(id) => void handleDeleteSet(slot.exerciseId, id)}
+              rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
+              headerAccessory={
+                <ExerciseDemoPanel
+                  exerciseName={slot.exerciseName}
+                  muscles={musclesByExerciseId.get(slot.exerciseId) ?? null}
+                  testID={`freeform-slot-${slot.exerciseId}-demo`}
+                  variant="dark"
+                />
+              }
+            />
+          </View>
+        ))}
 
-      {slots.map((slot, index) => (
-        <View key={slot.exerciseId} style={s.card}>
-          <SetLogger
-            exerciseId={slot.exerciseId}
-            exerciseName={slot.exerciseName}
-            eyebrow={`Exercise ${index + 1}`}
-            loggedSets={slot.loggedSets}
-            onLogSet={(input) => handleLogSet(slot.exerciseId, input)}
-            onRetrySet={handleRetrySet}
-            onDeleteSet={(id) => void handleDeleteSet(slot.exerciseId, id)}
-            rest={restByExerciseId.get(slot.exerciseId) ?? restBetweenSets(profileGoal?.goal, null)}
-            headerAccessory={
-              <ExerciseDemoPanel
-                exerciseName={slot.exerciseName}
-                muscles={musclesByExerciseId.get(slot.exerciseId) ?? null}
-                testID={`freeform-slot-${slot.exerciseId}-demo`}
-                variant="dark"
-              />
-            }
-          />
-        </View>
-      ))}
+        <SessionButton
+          testID="freeform-add-exercise-toggle"
+          variant="secondary"
+          label={showAddExercise ? 'Close' : 'Add exercise'}
+          onPress={() => setShowAddExercise((v) => !v)}
+          accessibilityState={{ expanded: showAddExercise }}
+          icon={<SessionIcon name={showAddExercise ? 'close' : 'plus'} color={c.accent} size={18} />}
+        />
+        {showAddExercise ? (
+          <View testID="freeform-add-exercise-options" style={[s.card, styles.picker]}>
+            <ExercisePicker
+              exercises={addableExercises}
+              onSelect={handleAddExercise}
+              testIDPrefix="freeform-add-exercise"
+              autoFocus
+              variant="dark"
+            />
+          </View>
+        ) : null}
 
-      <SessionButton
-        testID="freeform-add-exercise-toggle"
-        variant="secondary"
-        label={showAddExercise ? 'Close' : 'Add exercise'}
-        onPress={() => setShowAddExercise((v) => !v)}
-        accessibilityState={{ expanded: showAddExercise }}
-        icon={<SessionIcon name={showAddExercise ? 'close' : 'plus'} color={c.accent} size={18} />}
-      />
-      {showAddExercise ? (
-        <View testID="freeform-add-exercise-options" style={[s.card, styles.picker]}>
-          <ExercisePicker
-            exercises={addableExercises}
-            onSelect={handleAddExercise}
-            testIDPrefix="freeform-add-exercise"
-            autoFocus
-            variant="dark"
-          />
-        </View>
-      ) : null}
-
-      <SessionButton
-        testID="freeform-complete-button"
-        label={completing ? 'Completing…' : 'Complete session'}
-        disabled={completing}
-        onPress={handleCompleteSession}
-        haptic="impact"
-        icon={<SessionIcon name="flag" color={c.accentInk} size={18} />}
-        style={styles.complete}
-      />
-      {slots.length > 0 ? <DemoModelCredit variant="dark" /> : null}
-    </ScrollView>
+        <SessionButton
+          testID="freeform-complete-button"
+          label={completing ? 'Completing…' : 'Complete session'}
+          disabled={completing}
+          onPress={handleCompleteSession}
+          haptic="impact"
+          icon={<SessionIcon name="flag" color={c.accentInk} size={18} />}
+          style={styles.complete}
+        />
+        {slots.length > 0 ? <DemoModelCredit variant="dark" /> : null}
+      </ScrollView>
+    </View>
   );
 }
 

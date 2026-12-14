@@ -12,15 +12,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-import type { DemoFigureProps } from '../BodyModelTypes';
+import type { BodyVariant, DemoFigureProps } from '../BodyModelTypes';
 import { cameraStateToFraming, type CameraState } from '../interactionContract';
 import { MUSCLE_REGION_IDS } from '../muscleRegions';
 import { regionPulsePeakOpacity } from '../pulseAnimation';
 import { TARGET_HEIGHT } from './meshNormalization';
+import { DEFAULT_QUALITY_TIER, type QualityTier } from '../sceneLook';
+import SceneLighting from './SceneLighting';
 import { applyTint, exerciseTint, prepareMaterials, useAssetUri } from './sceneStyle';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const BODY_DEMO_ASSET = require('../../assets/body-demo.glb');
+// Static requires so the bundler ships both; only the shown one is downloaded.
+const BODY_DEMO_ASSETS: Record<BodyVariant, number> = {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  male: require('../../assets/body-demo.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  female: require('../../assets/body-demo-female.glb'),
+};
 
 const PROP_COLOR = new THREE.Color('#4a4f57');
 
@@ -38,9 +45,10 @@ type FrameBoneRef = MutableRefObject<THREE.Object3D | null>;
 type DemoMeshProps = Pick<DemoFigureProps, 'clip' | 'muscles' | 'paused' | 'holdPhase'> & {
   uri: string;
   frameBone: FrameBoneRef;
+  quality: QualityTier;
 };
 
-function DemoMeshLoader({ uri, clip, muscles, paused, holdPhase, frameBone }: DemoMeshProps) {
+function DemoMeshLoader({ uri, clip, muscles, paused, holdPhase, frameBone, quality }: DemoMeshProps) {
   const gltf = useLoader(GLTFLoader, uri);
 
   // useLoader caches the parsed file per URI, so every figure on screen gets
@@ -52,7 +60,7 @@ function DemoMeshLoader({ uri, clip, muscles, paused, holdPhase, frameBone }: De
   const scene = useMemo(() => cloneSkinned(gltf.scene), [gltf]);
 
   const { regionMaterials, mixer, props } = useMemo(() => {
-    const materials = prepareMaterials(scene);
+    const materials = prepareMaterials(scene, quality);
     const propMeshes: THREE.Object3D[] = [];
     scene.traverse((object) => {
       // Skinned bounds follow the rest pose, not the animation.
@@ -64,7 +72,7 @@ function DemoMeshLoader({ uri, clip, muscles, paused, holdPhase, frameBone }: De
     });
     scene.scale.setScalar(TARGET_HEIGHT / assetBodyHeight(scene));
     return { regionMaterials: materials, mixer: new THREE.AnimationMixer(scene), props: propMeshes };
-  }, [scene]);
+  }, [scene, quality]);
 
   useEffect(
     () => () => {
@@ -118,57 +126,91 @@ function DemoMeshLoader({ uri, clip, muscles, paused, holdPhase, frameBone }: De
     }
     MUSCLE_REGION_IDS.forEach((_, i) => {
       const material = regionMaterials[i];
-      if (material) applyTint(material, exerciseTint(frameState.clock.elapsedTime, peakByRegion[i]));
+      if (material) applyTint(material, exerciseTint(frameState.clock.elapsedTime, peakByRegion[i]), quality);
     });
   });
 
   return <primitive object={scene} />;
 }
 
-function DemoMesh(props: Omit<DemoMeshProps, 'uri'>) {
-  const uri = useAssetUri(BODY_DEMO_ASSET);
+function DemoMesh({ variant, ...props }: Omit<DemoMeshProps, 'uri'> & { variant: BodyVariant }) {
+  const uri = useAssetUri(BODY_DEMO_ASSETS[variant]);
   if (!uri) return null;
   return (
     <Suspense fallback={null}>
-      <DemoMeshLoader uri={uri} {...props} />
+      <DemoMeshLoader key={uri} uri={uri} {...props} />
     </Suspense>
   );
 }
 
 const framePosition = new THREE.Vector3();
+const cameraOffset = new THREE.Spherical();
 
-function DemoCameraRig({ camera: cameraState, frameBone }: { camera: CameraState; frameBone: FrameBoneRef }) {
-  useFrame(({ camera, size }) => {
+/**
+ * How quickly the shown camera catches up with a drag, per second. The
+ * adapters write each drag step straight into the camera ref without a
+ * React render; easing towards it here hides uneven touch-event spacing,
+ * so the figure turns smoothly on a phone instead of in steps.
+ */
+const CAMERA_EASE_PER_SECOND = 18;
+
+/** Shortest signed step from `from` to `to` for yaw, which wraps at 1. */
+function yawStep(from: number, to: number): number {
+  return ((((to - from + 0.5) % 1) + 1) % 1) - 0.5;
+}
+
+function DemoCameraRig({ cameraRef, frameBone }: { cameraRef: MutableRefObject<CameraState>; frameBone: FrameBoneRef }) {
+  const shown = useRef<CameraState | null>(null);
+  useFrame(({ camera, size }, delta) => {
     if (!frameBone.current) return;
+    const target = cameraRef.current;
+    if (!shown.current) shown.current = { ...target };
+    // Frame-rate independent easing; a long frame (tab switch) just snaps.
+    const t = 1 - Math.exp(-CAMERA_EASE_PER_SECOND * Math.min(delta, 0.25));
+    const current = shown.current;
+    current.yaw += yawStep(current.yaw, target.yaw) * t;
+    current.pitch += (target.pitch - current.pitch) * t;
+    current.zoom += (target.zoom - current.zoom) * t;
+
     // Half width, height of the centre, half height (the asset's y comes out as -z here).
     frameBone.current.getWorldPosition(framePosition);
     const frameWidth = 2 * framePosition.x;
     const centerY = framePosition.y;
     const frameHeight = 2 * Math.abs(framePosition.z);
-    const framing = cameraStateToFraming(cameraState);
+    const framing = cameraStateToFraming(current);
     const aspect = size.height > 0 ? size.width / size.height : 1;
     const visibleHeightPerDistance = 2 * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV_DEGREES / 2));
     const distance = Math.max(frameHeight, frameWidth / aspect) / visibleHeightPerDistance;
-    const offset = new THREE.Spherical(distance, framing.polarRadians, framing.azimuthRadians);
-    camera.position.setFromSpherical(offset).add(new THREE.Vector3(0, centerY, 0));
+    cameraOffset.set(distance, framing.polarRadians, framing.azimuthRadians);
+    camera.position.setFromSpherical(cameraOffset);
+    camera.position.y += centerY;
     camera.lookAt(0, centerY, 0);
   });
   return null;
 }
 
-export interface DemoSceneProps extends Pick<DemoFigureProps, 'clip' | 'muscles' | 'paused' | 'holdPhase'> {
-  camera: CameraState;
+export interface DemoSceneProps
+  extends Pick<DemoFigureProps, 'clip' | 'muscles' | 'paused' | 'holdPhase' | 'variant' | 'quality'> {
+  /** Camera the user has dragged to; read every frame, so drags need no React render. */
+  cameraRef: MutableRefObject<CameraState>;
+  /** Image-based reflections; the web adapter turns this on (see SceneLighting). */
+  environment?: boolean;
 }
 
-export default function DemoScene({ camera, ...meshProps }: DemoSceneProps) {
+export default function DemoScene({
+  cameraRef,
+  variant = 'male',
+  quality = DEFAULT_QUALITY_TIER,
+  environment = false,
+  ...meshProps
+}: DemoSceneProps) {
   const frameBone = useRef<THREE.Object3D | null>(null);
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#7d838c', 1.6]} />
-      <directionalLight position={[2, 4, 3]} intensity={1.6} />
-      <directionalLight position={[-3, 2, -3]} intensity={0.8} />
-      <DemoCameraRig camera={camera} frameBone={frameBone} />
-      <DemoMesh {...meshProps} frameBone={frameBone} />
+      {/* No contact shadow: lying and seated clips put the body off the y=0 floor. */}
+      <SceneLighting quality={quality} environment={environment} shadowRadius={0} />
+      <DemoCameraRig cameraRef={cameraRef} frameBone={frameBone} />
+      <DemoMesh {...meshProps} variant={variant} quality={quality} frameBone={frameBone} />
     </>
   );
 }

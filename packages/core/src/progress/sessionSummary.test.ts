@@ -1,5 +1,5 @@
 import type { SetLogEntry } from '../logs/logAggregation';
-import { buildSessionSummary, toAiFacts, type SessionSummaryInput } from './sessionSummary';
+import { buildSessionSummary, musclesWorkedIntensity, toAiFacts, type SessionSummaryInput } from './sessionSummary';
 
 let logId = 0;
 function log(exerciseId: string, weightKg: number | null, reps: number, overrides: Partial<SetLogEntry> = {}): SetLogEntry {
@@ -192,5 +192,22 @@ describe('AI-5: toAiFacts', () => {
     expect(facts.exercises[0].topWeight).toBe('132.3 lb');
     expect(facts.goalFit.repRange).toBe('8-12 reps');
     expect(JSON.stringify(facts)).not.toMatch(/email|userId|user_id|age/i);
+  });
+});
+
+describe('musclesWorkedIntensity', () => {
+  test('scales weighted sets against the most-worked muscle', () => {
+    expect(
+      musclesWorkedIntensity([
+        { key: 'chest', name: 'Chest', weightedSets: 4 },
+        { key: 'triceps', name: 'Triceps', weightedSets: 2 },
+        { key: 'shoulders', name: 'Shoulders', weightedSets: 1 },
+      ]),
+    ).toEqual({ chest: 1, triceps: 0.5, shoulders: 0.25 });
+  });
+
+  test('drops muscles with no work and handles an empty session', () => {
+    expect(musclesWorkedIntensity([])).toEqual({});
+    expect(musclesWorkedIntensity([{ key: 'calves', name: 'Calves', weightedSets: 0 }])).toEqual({});
   });
 });

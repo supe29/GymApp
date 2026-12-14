@@ -13,6 +13,7 @@ import { BodyModel, DemoFigure, type BodyModelHandle, type ModelSide } from 'thr
 
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import MuscleListFallback from './MuscleListFallback';
+import { useBodyVariant } from '../profile/BodyVariantContext';
 import { DEMO_MODEL_CREDIT, demoForExercise, demoNoteText } from '../exercise-demo/prototypeDemoClips';
 import { colors } from '../../theme/theme';
 
@@ -39,6 +40,7 @@ export default function MuscleExplorerScreen({
   userId,
   onSelectExercise,
 }: MuscleExplorerScreenProps) {
+  const body = useBodyVariant();
   const [viewMode, setViewMode] = useState<'3d' | 'list'>('3d');
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [muscleGroups, setMuscleGroups] = useState<MuscleGroupRow[]>([]);
@@ -123,6 +125,7 @@ export default function MuscleExplorerScreen({
             <View style={styles.modelPane}>
             <BodyModel
               ref={bodyModelRef}
+              variant={body}
               onSelectionChange={(id) => {
                 setSelectedRegionId(id);
                 setActiveExercise(null);
@@ -170,7 +173,7 @@ export default function MuscleExplorerScreen({
             </View>
             {activeExercise ? (
               <View testID="muscle-explorer-demo" style={styles.modelPane}>
-                <DemoFigure clip={demo?.clip ?? null} muscles={activeMuscles} paused={demoPaused} />
+                <DemoFigure clip={demo?.clip ?? null} muscles={activeMuscles} paused={demoPaused} variant={body} />
                 <Text numberOfLines={1} style={styles.demoTitle}>{activeExercise.name}</Text>
                 {demo ? (
                   <Pressable

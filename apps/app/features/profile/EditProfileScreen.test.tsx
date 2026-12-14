@@ -10,6 +10,7 @@ jest.mock('api-client', () => ({
   updateProfile: jest.fn(),
   setUserEquipment: jest.fn(),
   requestAccountDeletion: jest.fn(),
+  signOut: jest.fn(),
   buildRegenerationPreview: jest.fn(),
   createWorkoutPlan: jest.fn(),
   buildNutritionRegenerationPreview: jest.fn(),
@@ -116,6 +117,42 @@ async function renderLoaded() {
 
 describe('EditProfileScreen (FR-1.3/FR-1.4/AC-3)', () => {
   afterEach(() => jest.clearAllMocks());
+
+  test('FR-4.5: the body model defaults to "Match my profile" and saves without a regenerate prompt', async () => {
+    const { getByTestId, queryByTestId } = await renderLoaded();
+    expect(getByTestId('edit-profile-body-match').props.accessibilityState).toEqual({ selected: true });
+
+    fireEvent.press(getByTestId('edit-profile-body-female'));
+    fireEvent.press(getByTestId('edit-profile-save'));
+
+    await waitFor(() =>
+      expect(mockedApiClient.updateProfile).toHaveBeenCalledWith(
+        fakeClient,
+        'user-1',
+        expect.objectContaining({ body_model: 'female' }),
+      ),
+    );
+    expect(queryByTestId('regenerate-accept')).toBeNull();
+    expect(mockedApiClient.buildRegenerationPreview).not.toHaveBeenCalled();
+  });
+
+  test('FR-4.5: "Match my profile" is saved as NULL', async () => {
+    mockedApiClient.getProfile.mockResolvedValue({ data: { ...baseProfile, body_model: 'male' } as never, error: null });
+    const utils = render(<EditProfileScreen client={fakeClient} userId="user-1" />);
+    await waitFor(() => expect(utils.queryByTestId('edit-profile-loading')).toBeNull());
+    expect(utils.getByTestId('edit-profile-body-male').props.accessibilityState).toEqual({ selected: true });
+
+    fireEvent.press(utils.getByTestId('edit-profile-body-match'));
+    fireEvent.press(utils.getByTestId('edit-profile-save'));
+
+    await waitFor(() =>
+      expect(mockedApiClient.updateProfile).toHaveBeenCalledWith(
+        fakeClient,
+        'user-1',
+        expect.objectContaining({ body_model: null }),
+      ),
+    );
+  });
 
   test('saving without changing any field calls onSaved directly, without a regenerate prompt', async () => {
     const onSaved = jest.fn();
@@ -371,5 +408,29 @@ describe('EditProfileScreen account deletion (FR-9.3)', () => {
       expect(getByTestId('delete-account-error').props.children).toBe('server unavailable'),
     );
     expect(onAccountDeleted).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditProfileScreen sign out', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  test('pressing Sign out calls signOut with the client', async () => {
+    mockedApiClient.signOut.mockResolvedValue({ error: null });
+    const { getByTestId } = await renderLoaded();
+
+    fireEvent.press(getByTestId('edit-profile-sign-out'));
+
+    await waitFor(() => expect(mockedApiClient.signOut).toHaveBeenCalledWith(fakeClient));
+  });
+
+  test('shows the error when sign out fails', async () => {
+    mockedApiClient.signOut.mockResolvedValue({ error: 'network down' });
+    const { getByTestId } = await renderLoaded();
+
+    fireEvent.press(getByTestId('edit-profile-sign-out'));
+
+    await waitFor(() =>
+      expect(getByTestId('edit-profile-sign-out-error').props.children).toBe('network down'),
+    );
   });
 });

@@ -35,3 +35,4 @@ export * from './planning/dayPlanner';
 export * from './progress/muscleCoverage';
 export * from './planning/monthSchedule';
 export * from './campaign';
+export * from './profile/bodyModel';

@@ -15,6 +15,7 @@ import MuscleExplorerScreen from '../features/muscle-explorer/MuscleExplorerScre
 import DiaryScreen from '../features/nutrition/DiaryScreen';
 import NutritionTargetsScreen from '../features/plan/NutritionTargetsScreen';
 import WorkoutPlanScreen from '../features/plan/WorkoutPlanScreen';
+import { BodyVariantProvider } from '../features/profile/BodyVariantContext';
 import EditProfileScreen from '../features/profile/EditProfileScreen';
 import BodyProgressScreen from '../features/progress/BodyProgressScreen';
 import PersonalRecordsScreen from '../features/progress/PersonalRecordsScreen';
@@ -279,64 +280,66 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
   }, [client, userId]);
 
   return (
-    <Tabs.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.faint,
-        // The default 49px bar squeezes the label under a full-size icon
-        // (its box shrinks below the text height and clips it on web).
-        tabBarStyle: { height: 64, backgroundColor: colors.bgRaised, borderTopColor: colors.border },
-        tabBarItemStyle: { paddingVertical: 4 },
-        tabBarLabelStyle: { fontSize: 11, lineHeight: 14, fontWeight: '700' },
-        headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { fontWeight: '800' },
-        headerShadowVisible: false,
-        tabBarIcon: ({ color, size }) => (
-          <TabIcon name={TAB_ICONS[route.name] ?? 'dashboard'} color={color} size={size} />
-        ),
-      })}
-    >
-      <Tabs.Screen name="Dashboard">{() => <DashboardStackNavigator client={client} userId={userId} />}</Tabs.Screen>
-      <Tabs.Screen name="Plan" options={{ headerShown: true }}>
-        {({ navigation }) => (
-          <WorkoutPlanScreen
-            client={client}
-            userId={userId}
-            // FR-2.5: Start on the Plan tab opens the session in the Dashboard stack, like Start on the dashboard.
-            onStartSession={(plannedSessionId, mergedPlannedSessionId) =>
-              navigation.navigate('Dashboard', { screen: 'Session', params: { plannedSessionId, mergedPlannedSessionId } })
-            }
-          />
-        )}
-      </Tabs.Screen>
-      <Tabs.Screen name="Nutrition">{() => <NutritionStackNavigator client={client} userId={userId} />}</Tabs.Screen>
-      <Tabs.Screen name="Progress">{() => <ProgressStackNavigator client={client} userId={userId} />}</Tabs.Screen>
-      {campaignHidden ? null : (
-        <Tabs.Screen name="Campaign">
-          {({ navigation }) => (
-            <CampaignNavigator
-              client={client}
-              userId={userId}
-              onEnabledChange={(enabled) => setCampaignHidden(!enabled)}
-              onStartSession={(plannedSessionId) =>
-                navigation.navigate('Dashboard', { screen: 'Session', params: { plannedSessionId } })
-              }
-            />
+    <BodyVariantProvider client={client} userId={userId}>
+        <Tabs.Navigator
+          screenOptions={({ route }) => ({
+            headerShown: false,
+            tabBarActiveTintColor: colors.accent,
+            tabBarInactiveTintColor: colors.faint,
+            // The default 49px bar squeezes the label under a full-size icon
+            // (its box shrinks below the text height and clips it on web).
+            tabBarStyle: { height: 64, backgroundColor: colors.bgRaised, borderTopColor: colors.border },
+            tabBarItemStyle: { paddingVertical: 4 },
+            tabBarLabelStyle: { fontSize: 11, lineHeight: 14, fontWeight: '700' },
+            headerStyle: { backgroundColor: colors.bg },
+            headerTitleStyle: { fontWeight: '800' },
+            headerShadowVisible: false,
+            tabBarIcon: ({ color, size }) => (
+              <TabIcon name={TAB_ICONS[route.name] ?? 'dashboard'} color={color} size={size} />
+            ),
+          })}
+        >
+          <Tabs.Screen name="Dashboard">{() => <DashboardStackNavigator client={client} userId={userId} />}</Tabs.Screen>
+          <Tabs.Screen name="Plan" options={{ headerShown: true }}>
+            {({ navigation }) => (
+              <WorkoutPlanScreen
+                client={client}
+                userId={userId}
+                // FR-2.5: Start on the Plan tab opens the session in the Dashboard stack, like Start on the dashboard.
+                onStartSession={(plannedSessionId, mergedPlannedSessionId) =>
+                  navigation.navigate('Dashboard', { screen: 'Session', params: { plannedSessionId, mergedPlannedSessionId } })
+                }
+              />
+            )}
+          </Tabs.Screen>
+          <Tabs.Screen name="Nutrition">{() => <NutritionStackNavigator client={client} userId={userId} />}</Tabs.Screen>
+          <Tabs.Screen name="Progress">{() => <ProgressStackNavigator client={client} userId={userId} />}</Tabs.Screen>
+          {campaignHidden ? null : (
+            <Tabs.Screen name="Campaign">
+              {({ navigation }) => (
+                <CampaignNavigator
+                  client={client}
+                  userId={userId}
+                  onEnabledChange={(enabled) => setCampaignHidden(!enabled)}
+                  onStartSession={(plannedSessionId) =>
+                    navigation.navigate('Dashboard', { screen: 'Session', params: { plannedSessionId } })
+                  }
+                />
+              )}
+            </Tabs.Screen>
           )}
-        </Tabs.Screen>
-      )}
-      <Tabs.Screen name="Profile" options={{ headerShown: true }}>
-        {() => (
-          <EditProfileScreen
-            client={client}
-            userId={userId}
-            extraSettings={
-              <CampaignToggle client={client} userId={userId} onChange={(enabled) => setCampaignHidden(!enabled)} />
-            }
-          />
-        )}
-      </Tabs.Screen>
-    </Tabs.Navigator>
+          <Tabs.Screen name="Profile" options={{ headerShown: true }}>
+            {() => (
+              <EditProfileScreen
+                client={client}
+                userId={userId}
+                extraSettings={
+                  <CampaignToggle client={client} userId={userId} onChange={(enabled) => setCampaignHidden(!enabled)} />
+                }
+              />
+            )}
+          </Tabs.Screen>
+        </Tabs.Navigator>
+    </BodyVariantProvider>
   );
 }
