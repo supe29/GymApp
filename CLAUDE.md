@@ -50,79 +50,80 @@ Key structural decisions to be aware of before writing any code against this pla
 
 Phase sequencing and dependencies between phases are laid out in `plan.md`'s "Phase Dependency Overview" — consult it before assuming a feature can be built independently of another.
 
-## Avatar world integration (approved; built step by step as `plan.md` Phase 18)
+## Avatar world (`plan.md` Phase 18, built; real assets are Phase 19)
 
-Source of the plan: `Gym avatar app plan.xlsx` at the repo root (sheets: Build plan, Tab behaviour, World & camera). Requirements are `spec.md` FR-11.1–FR-11.5, NFR-9, DR-9, UX-14, SR-8, AC-38–AC-43, A-9 and OQ-19. The build is `plan.md` Phase 18.
+Source of the plan: `Gym avatar app plan.xlsx` (sheets: Build plan, Tab behaviour, World & camera). Requirements are `spec.md` FR-11.1–FR-11.5, NFR-9, DR-9, UX-14, SR-8, AC-38–AC-44, A-9 and OQ-19. The build is `plan.md` Phase 18; loading the real `world.glb`/`avatar.glb` is Phase 19, gated by OQ-19.
 
 ### What it is
 
-One persistent 3D world, mounted once behind the signed-in tab navigator. Each tab maps to a zone. On a tab change, the camera eases to that zone's `Cam_*` empty over about 1 s. The avatar moves to the zone's `Spot_*` empty and plays the zone's clip. The avatar's `Fat` and `Muscular` morph targets come from data the app already stores.
+One persistent 3D world, mounted once with the signed-in tab navigator and shown as a **180 px strip** across the top of each zone tab, below the status bar and above the tab's UI. Each tab maps to a zone. On a tab change, the camera eases to that zone's `Cam_*` empty over about 1 s. The avatar teleports to the zone's `Spot_*` empty, fades in over about 0.2 s and plays the zone's clip. Its `Fat` and `Muscular` shape keys come from data the app already stores. When a screen scrolls its content up, the strip **collapses** to the status-bar area (and draws nothing); it opens again near the top, and whenever that screen regains focus (AC-44).
 
 ### How it maps onto this codebase
 
-- **Framework**: Expo 58 / React Native 0.88 + react-native-web, monorepo (`apps/app`, `packages/*`). Three.js r186 + `@react-three/fiber` 9 (web `Canvas`, native `@react-three/fiber/native` on expo-gl). The established pattern is one shared scene plus `web/` and `native/` Canvas adapters picked with `Platform.OS` (see `packages/three-model/src/KingdomWorld.tsx`).
-- **Navigation**: React Navigation 7. `apps/app/navigation/AppNavigator.tsx` contains `NavigationContainer` → `AuthGate` → `SignedInRouter` → `MainTabs`. Tabs are defined in `apps/app/navigation/MainTabs.tsx` with `createBottomTabNavigator`. Dashboard, Nutrition and Progress are nested native-stacks.
-- **State**: React context plus local state only (e.g. `features/profile/BodyVariantContext.tsx`). There is no Redux, Zustand or Jotai. `activeZone` will be a tiny `useSyncExternalStore` store, so no new dependency is needed.
+- **Framework**: Expo 58 / React Native 0.88 + react-native-web, monorepo (`apps/app`, `packages/*`). Three.js r186 + `@react-three/fiber` 9 (web `Canvas`, native `@react-three/fiber/native` on expo-gl). One shared scene plus `web/` and `native/` Canvas adapters picked with `Platform.OS`, like `packages/three-model/src/KingdomWorld.tsx`.
+- **Navigation**: React Navigation 7. `apps/app/navigation/MainTabs.tsx` passes `renderAvatarWorldLayout` as the bottom-tab navigator's `layout`, so the layer renders once for the navigator's life and reads its state (with nested stack states) to pick the zone and render mode. Dashboard, Nutrition and Progress are nested native-stacks.
+- **State**: React context plus local state only; no Redux, Zustand or Jotai. Screens talk to the layer through tiny `useSyncExternalStore` stores in `features/avatar-world/pauseStore.ts`: `usePauseAvatarWorld` and `useCollapseAvatarWorldOnScroll`.
 - **Tab → zone mapping** (the app has no "Workout" tab; workouts run in the Dashboard stack's `Session` screen):
 
   | App tab (route name) | Zone | Avatar clip |
   |---|---|---|
-  | `Dashboard` | Workout | Squat |
+  | `Dashboard` (home screen only) | Workout | Squat |
   | `Plan` | Planning | Write |
   | `Nutrition` | Nutrition | Eat |
-  | `Progress` | Progress | Idle (+ morph blend) |
-  | `Campaign`, `Profile` | none (world hidden, rendering paused) | — |
+  | `Progress` | Progress | Idle, slow turntable on the podium |
+  | `Campaign`, `Profile` | none (strip removed, nothing drawn) | — |
 
-- **Display mode per tab** lives in one config object in `features/avatar-world/tabZones.ts`: `full` (transparent screen, world behind) or `header` (about 200 px strip above the UI). V1: Dashboard `full`; Plan, Nutrition and Progress `header`. Progress keeps Body progress's own 3D body.
-- **Mount point**: inside `MainTabs`, as a sibling *behind* `Tabs.Navigator` (absolute-fill `View`, `pointerEvents="none"`). It is never inside a tab screen. `Tabs.Navigator`'s `screenListeners.state` (or `focus`) writes the focused route name to the zone store.
-- **Data reuse (no new tables)**:
-  - calories_in: `getFoodLogEntriesInRange` (api-client `foodLog.ts`)
-  - calories_out: TDEE from `calculateBmr` + `calculateTdee` (core `nutrition/bmrCalculator.ts`), using the profile and the latest weight entry
-  - workouts: `getCompletedSessionsInRange` (api-client `workoutSessions.ts`)
-  - Days with no food logged are skipped, so an unlogged day does not count as a full-TDEE deficit.
-- **Morph math is deterministic business logic** → `packages/core/src/avatar/bodyShape.ts` (pure, unit-tested), per this repo's rule that numeric outputs live in `core`. The full rules are in FR-11.4; in brief:
-  - Fat starts at 0.5, with the baseline weight stored when the feature turns on.
+  Under reduced motion the camera cuts and the avatar plays Idle (UX-14).
+- **Per-tab config** lives in `features/avatar-world/tabWorldConfig.ts`: zone, which screens show the strip (Dashboard: `DashboardHome` only, so a Session gets the full screen), the strip height (`WORLD_HEADER_HEIGHT` = 180, overridable per tab) and the collapse thresholds (collapse past 48 px, open within 8 px of the top).
+- **Render modes** (`live` / `paused` / `hidden` → R3F `frameloop` `always` / `demand` / `never`): hidden on Campaign, Profile, non-strip screens, while collapsed and when the app is backgrounded; paused on `BodyProgress` and `MuscleExplorer` and while Plan's exercise demo is open (they have their own 3D view).
+- **Data reuse (no new tables)**: `features/avatar-world/bodyShapeData.ts` reads:
+  - weigh-ins: `getWeightEntries`
+  - calories in: `getFoodLogEntriesInRange` (only full days after the latest weigh-in or the baseline)
+  - calories out: TDEE from `calculateBmr` + `calculateTdee`, using the profile and the latest weight
+  - workouts: `getCompletedSessionsInRange` (completed sessions in the last 30 days)
+
+  It then calls core `computeBodyShape`. `AvatarBodyShapeContext.tsx` recomputes on app foreground and when a logging screen calls `notifyAvatarDataChanged()`.
+- **Shape math is deterministic business logic** in `packages/core/src/avatar/bodyShape.ts` (pure, unit-tested). The full rules are in FR-11.4; in brief:
+  - Fat starts at 0.5, with the baseline weight stored the first time the world shows.
   - Fat = 0.5 + (latest weight − baseline) / (2 × `FAT_WEIGHT_RANGE_KG` = 8), clamped to 0–1.
   - Between weigh-ins, Fat is nudged by the calorie balance at 7,700 kcal/kg, counting only full days with food logged; days below the SR-1 floor count as the floor.
-  - Muscular = Σ 0.1 × (1 − age/30) over sessions in the last 30 days, clamped to 0–1.
-- **Weight-gain visuals setting**: device-local via AsyncStorage (already a dependency), so no migration is needed. It is surfaced through `EditProfileScreen`'s existing `extraSettings` slot, the same way `CampaignToggle` is.
+  - Muscular = Σ 0.1 × (1 − age/30) over completed sessions in the last 30 days, clamped to 0–1.
+- **Weight-change visuals setting** (FR-11.5): `WeightVisualsToggle.tsx` in Profile's `extraSettings`; baseline and setting live in AsyncStorage per user (`avatarSettings.ts`), cleared on account deletion. Turning it back on resets the baseline ("Your avatar starts fresh from today's weight").
+- **Development only**: `DevShapePanel.tsx` (the "DEV shape" chip in the strip) overrides Fat/Muscular and can count today's food. It needs a dev bundle: `expo start --no-dev` builds production JS, where `__DEV__` is false and the chip does not render.
 
-### Planned new files
+### Files
 
 ```
-packages/core/src/avatar/bodyShape.ts (+ .test.ts)        Fat/Muscular from daily kcal balance + workouts
-packages/three-model/src/world/worldTypes.ts              Zone ids, Cam_/Spot_ names, clip names, props contract
-packages/three-model/src/world/PlaceholderWorld.tsx       4 coloured box zones + the same empties, built in code
-packages/three-model/src/world/PlaceholderAvatar.tsx      capsule figure exposing the same morph/clip API as avatar.glb
-packages/three-model/src/world/WorldScene.tsx             loads world.glb/avatar.glb if present, else placeholders; camera easing; zone culling
-packages/three-model/src/world/useAvatarController.ts     clip switching (crossfade) + morph blending over ~1.5 s
-packages/three-model/src/world/loadGltf.ts                GLTFLoader + meshopt decoder (from three/examples, no new dep)
-packages/three-model/src/world/web/AvatarWorld.web.tsx    Canvas adapter: dpr [1,2], shadows off
-packages/three-model/src/world/native/AvatarWorld.native.tsx   Canvas adapter; frameloop paused on AppState background
-packages/three-model/src/AvatarWorld.tsx                  Platform switch (like KingdomWorld.tsx)
-apps/app/features/avatar-world/activeZoneStore.ts         tiny external store + useActiveZone()
-apps/app/features/avatar-world/tabZones.ts                route name → zone map
-apps/app/features/avatar-world/AvatarWorldLayer.tsx       the absolute-fill layer mounted once in MainTabs
-apps/app/features/avatar-world/useBodyShapeInputs.ts      fetches kcal/workout data → core bodyShape
-apps/app/features/avatar-world/WeightVisualsToggle.tsx    setting row (AsyncStorage)
+packages/core/src/avatar/bodyShape.ts (+ test)              Fat/Muscular from weigh-ins, daily kcal balance, sessions
+packages/three-model/src/world/worldTypes.ts                zone ids, Cam_/Spot_ names, clips, render modes, props contract
+packages/three-model/src/world/worldLayout.ts               placeholder room, spots, framing, camera easing, culling, fade-in, turntable
+packages/three-model/src/world/avatarClips.ts               Idle/Squat/Write/Eat clips, cross-fades, shape-key blending
+packages/three-model/src/world/PlaceholderWorld.tsx         one room, a zone per corner, the same named empties as world.glb
+packages/three-model/src/world/PlaceholderAvatar.tsx        jointed capsule figure with the avatar.glb clip/shape-key API
+packages/three-model/src/world/useAvatarController.ts       drives clips and shape keys each frame
+packages/three-model/src/world/WorldScene.tsx               shared scene: empties by name, camera, culling, avatar placement
+packages/three-model/src/world/{web,native}/AvatarWorld.*   Canvas adapters; src/AvatarWorld.tsx picks one
+apps/app/features/avatar-world/tabWorldConfig.ts            tab → zone, strip screens and height, collapse thresholds, render mode
+apps/app/features/avatar-world/AvatarWorldLayer.tsx         the strip, mounted once as the tab navigator's layout
+apps/app/features/avatar-world/pauseStore.ts                usePauseAvatarWorld, useCollapseAvatarWorldOnScroll
+apps/app/features/avatar-world/bodyShapeData.ts             loads the inputs, calls computeBodyShape, baseline
+apps/app/features/avatar-world/AvatarBodyShapeContext.tsx   the computed shape, recomputed on foreground and on "data changed"
+apps/app/features/avatar-world/avatarSettings.ts            AsyncStorage baseline + setting, "data changed" signal
+apps/app/features/avatar-world/WeightVisualsToggle.tsx      the Profile setting row
+apps/app/features/avatar-world/DevShapePanel.tsx            __DEV__ sliders
 ```
 
-### Existing files expected to change
-
-- `apps/app/navigation/MainTabs.tsx`: mount `AvatarWorldLayer` once, add `screenListeners` → zone store, set a transparent `sceneStyle`/`contentStyle` on the tabs chosen to show the world, and pass `WeightVisualsToggle` into Profile's `extraSettings`.
-- `packages/three-model/src/index.ts` and `packages/core/src/index.ts`: export lines.
-- Per tab that shows the world full-bleed, that screen's root `backgroundColor: colors.bg` becomes transparent (`DiaryScreen.tsx`, `WorkoutPlanScreen.tsx`, `BodyProgressScreen.tsx`, `DashboardScreen.tsx`), depending on the per-tab answer.
+Screens that collapse the strip on scroll: Dashboard home, Plan, the Nutrition diary, Body progress, Weight trend, Personal records. Screens that signal "data changed": the Nutrition diary, Weight trend, Session and Freeform session.
 
 ### Performance rules
 
 - No shadows; no real-time shadow lights.
-- `dpr={[1, 2]}`.
-- meshopt decoder on GLTFLoader. Draco is deferred because it needs hosted decoder wasm files.
+- `dpr={[1, 2]}` on web.
 - Zones other than the active one and its neighbours are `visible=false`.
-- `frameloop` is `"never"` when AppState is not `active`, and when the focused tab is Campaign or Profile.
-- The world also pauses while a screen that mounts its own Canvas is focused (`BodyProgressScreen`, `WorkoutPlanScreen`, `MuscleExplorer`, the Session `ExerciseDemoPanel`), so only one GL context renders at a time.
+- `frameloop` is `"never"` when the world is hidden (see render modes above) and `"demand"` while paused, so only one GL context draws at a time.
+- Phase 19: meshopt decoder on GLTFLoader for the real assets. Draco is deferred because it needs hosted decoder wasm files.
 
 ### Gates
 
-- `assets/world.glb` / `assets/avatar.glb` (Mixamo / MPFB origin) need a licensing record under `docs/licensing/` before they ship (Phase 0.5 rule). The code placeholders need none.
+- `assets/world.glb` / `assets/avatar.glb` (Mixamo / MPFB origin) need a licensing record under `docs/licensing/` before they ship (OQ-19, Phase 0.5 rule). The code placeholders need none.
 - The native Canvas is UNVERIFIED until it runs on a device, like the other native renderers (`docs/deferred-production-checks.md`).

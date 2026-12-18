@@ -353,6 +353,7 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
 - AC-41: Given one completed session today, Muscular is 0.1. With no newer session, it is 0.05 after 15 days and 0 after 30 days.
 - AC-42: Given weight-change visuals are turned off, then Fat stays 0.5 whatever is logged, and Muscular still changes. When they are turned back on, the confirmation "Your avatar starts fresh from today's weight" is shown, the baseline is reset to the current weight and Fat is 0.5.
 - AC-43: Given the app goes to the background, or Body progress is opened, then the world renders no frames until the app is active again or the user leaves that screen.
+- AC-44: Given a tab screen whose content scrolls well past the strip (Dashboard home, Plan, the Nutrition diary, the Progress screens), when the user scrolls down more than about 48 px, then the strip collapses to the status-bar area and the world draws no frames; when they scroll back to within about 8 px of the top, it opens again. When the user comes back to that screen (from a workout Session, another screen in the stack, or another tab), the strip is open whatever the screen's scroll position was.
 
 ---
 

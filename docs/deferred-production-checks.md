@@ -130,17 +130,27 @@ readiness review — see plan.md Phase 12/13.
       a real iOS and Android device, check NFR-2 load time with the `high`
       tier, and fall back to `quality="low"` where it isn't met (NFR-8).
 
-- [ ] **Avatar world on device (Phase 18, FR-11, NFR-9)**: the native adapter
-      (`packages/three-model/src/world/native/AvatarWorld.native.tsx`) and the
-      tab layering have only been type-checked and unit-tested here. On a real
-      iOS and Android device, check the following:
-      - Dashboard shows the world behind the cards.
-      - Plan, Nutrition and Progress show it as a strip above the screen,
-        with no status-bar gap above the stack header.
-      - Touches and scrolling are unchanged.
-      - The camera eases between zones in about 1 s.
-      - No frames are drawn on Campaign/Profile, in the background, or
-        while Body progress or a demo is open.
+- [ ] **Avatar world on device (Phase 18, FR-11, NFR-9, AC-38–AC-44)**: the
+      native adapter (`packages/three-model/src/world/native/AvatarWorld.native.tsx`)
+      is UNVERIFIED. So far it has been seen in Expo Go on an iPhone (the
+      strip, zones and clips, and the Session exercise demo rendering with
+      the world mounted) and checked on web in Chrome. Not yet run on Android.
+      On a real iOS and a mid-range Android device, check the following:
+      - Every zone tab shows the 180 px strip below the status bar, with
+        nothing cut off under the clock and no gap above the stack header.
+      - Scrolling Dashboard home, Plan, the Nutrition diary and the Progress
+        screens collapses the strip smoothly (60 fps), and scrolling back to
+        the top opens it. Coming back from a workout Session opens it again.
+      - Touches and scrolling are unchanged; the world never takes a touch.
+      - The camera eases between zones in about 1 s; the avatar fades in and
+        plays Squat / Write / Eat / Idle; Idle only under reduced motion.
+      - No frames are drawn on Campaign/Profile, in a Session, while the strip
+        is collapsed, in the background, or while Body progress, Muscle
+        Explorer or Plan's exercise demo is open.
+      - The Profile "Avatar weight changes" switch persists across restarts,
+        and turning it back on shows "Your avatar starts fresh from today's
+        weight".
+      - NFR-2 still holds with the world mounted.
 
 ## How to use this list
 
