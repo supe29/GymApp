@@ -36,3 +36,4 @@ export * from './progress/muscleCoverage';
 export * from './planning/monthSchedule';
 export * from './campaign';
 export * from './profile/bodyModel';
+export * from './avatar/bodyShape';
