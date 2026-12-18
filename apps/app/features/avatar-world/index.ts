@@ -1,3 +1,2 @@
-export { renderAvatarScreenLayout, renderAvatarWorldLayout } from './AvatarWorldLayer';
-export { usePauseAvatarWorld } from './pauseStore';
-export { avatarSceneOptions, SEE_THROUGH_SCREEN_OPTIONS } from './tabWorldConfig';
+export { renderAvatarWorldLayout } from './AvatarWorldLayer';
+export { useCollapseAvatarWorldOnScroll, usePauseAvatarWorld } from './pauseStore';

@@ -1,7 +1,9 @@
 import {
   AVATAR_TABS,
-  avatarSceneOptions,
+  COLLAPSE_SCROLL_Y,
+  EXPAND_SCROLL_Y,
   focusedRoute,
+  nextCollapsed,
   resolveWorldState,
   WORLD_HEADER_HEIGHT,
   worldStripHeight,
@@ -10,11 +12,11 @@ import {
 const base = { appActive: true, pauseRequested: false, lastZone: 'workout' as const };
 
 describe('AVATAR_TABS (FR-11.1, FR-11.2)', () => {
-  it('maps the four tabs to zones, Dashboard full and the others header', () => {
-    expect(AVATAR_TABS.Dashboard).toMatchObject({ zone: 'workout', mode: 'full' });
-    expect(AVATAR_TABS.Plan).toMatchObject({ zone: 'planning', mode: 'header' });
-    expect(AVATAR_TABS.Nutrition).toMatchObject({ zone: 'nutrition', mode: 'header' });
-    expect(AVATAR_TABS.Progress).toMatchObject({ zone: 'progress', mode: 'header' });
+  it('maps the four tabs to zones, Dashboard only on its home screen', () => {
+    expect(AVATAR_TABS.Dashboard).toMatchObject({ zone: 'workout', screens: ['DashboardHome'] });
+    expect(AVATAR_TABS.Plan).toEqual({ zone: 'planning' });
+    expect(AVATAR_TABS.Nutrition).toMatchObject({ zone: 'nutrition' });
+    expect(AVATAR_TABS.Progress).toMatchObject({ zone: 'progress' });
     expect(AVATAR_TABS.Campaign).toBeUndefined();
     expect(AVATAR_TABS.Profile).toBeUndefined();
   });
@@ -63,24 +65,31 @@ describe('focusedRoute', () => {
 });
 
 describe('resolveWorldState (NFR-9)', () => {
-  it('renders live on the Dashboard home, full screen', () => {
+  it('shows the strip, live, on the Dashboard home', () => {
     expect(resolveWorldState({ ...base, tab: 'Dashboard', screen: 'DashboardHome' })).toEqual({
       zone: 'workout',
-      mode: 'full',
+      shown: true,
+      viewHeight: WORLD_HEADER_HEIGHT,
       render: 'live',
     });
   });
 
-  it('hides the world behind opaque Dashboard screens (Session, History, Muscle Explorer)', () => {
+  it('removes the strip and stops rendering on every other Dashboard screen (Session, …)', () => {
     for (const screen of ['Session', 'FreeformSession', 'History', 'MuscleExplorer']) {
-      expect(resolveWorldState({ ...base, tab: 'Dashboard', screen }).render).toBe('hidden');
+      expect(resolveWorldState({ ...base, tab: 'Dashboard', screen })).toEqual({
+        zone: 'workout',
+        shown: false,
+        viewHeight: 0,
+        render: 'hidden',
+      });
     }
   });
 
-  it('renders live in the header strip on Plan and Nutrition', () => {
+  it('shows the strip, live, on every screen of Plan and Nutrition', () => {
     expect(resolveWorldState({ ...base, tab: 'Plan', screen: 'Plan' })).toEqual({
       zone: 'planning',
-      mode: 'header',
+      shown: true,
+      viewHeight: WORLD_HEADER_HEIGHT,
       render: 'live',
     });
     expect(
@@ -91,7 +100,8 @@ describe('resolveWorldState (NFR-9)', () => {
   it('pauses on Body progress (its own 3D body) but not on Weight trend', () => {
     expect(resolveWorldState({ ...base, tab: 'Progress', screen: 'BodyProgress' })).toEqual({
       zone: 'progress',
-      mode: 'header',
+      shown: true,
+      viewHeight: WORLD_HEADER_HEIGHT,
       render: 'paused',
     });
     expect(resolveWorldState({ ...base, tab: 'Progress', screen: 'WeightTrend' }).render).toBe(
@@ -105,40 +115,56 @@ describe('resolveWorldState (NFR-9)', () => {
     ).toBe('paused');
   });
 
-  it('hides on Campaign and Profile, keeping the last zone', () => {
+  it('removes the strip on Campaign and Profile, keeping the last zone', () => {
     for (const tab of ['Campaign', 'Profile']) {
       expect(resolveWorldState({ ...base, lastZone: 'nutrition', tab, screen: tab })).toEqual({
         zone: 'nutrition',
-        mode: null,
+        shown: false,
+        viewHeight: 0,
         render: 'hidden',
       });
     }
   });
 
-  it('hides while the app is in the background', () => {
-    expect(
-      resolveWorldState({ ...base, appActive: false, tab: 'Plan', screen: 'Plan' }).render,
-    ).toBe('hidden');
+  it('stops rendering in the background but keeps the strip’s space', () => {
+    expect(resolveWorldState({ ...base, appActive: false, tab: 'Plan', screen: 'Plan' })).toEqual({
+      zone: 'planning',
+      shown: true,
+      viewHeight: WORLD_HEADER_HEIGHT,
+      render: 'hidden',
+    });
   });
 });
 
-describe('avatarSceneOptions', () => {
-  it('makes a full tab’s scene transparent', () => {
-    expect(avatarSceneOptions('Dashboard')).toEqual({
-      sceneStyle: { backgroundColor: 'transparent' },
-    });
+describe('worldStripHeight', () => {
+  it('is the strip plus the status bar area', () => {
+    expect(WORLD_HEADER_HEIGHT).toBe(180);
+    expect(worldStripHeight(0)).toBe(WORLD_HEADER_HEIGHT);
+    expect(worldStripHeight(47)).toBe(WORLD_HEADER_HEIGHT + 47);
+    expect(worldStripHeight(47, 120)).toBe(167);
+  });
+});
+
+describe('collapse on scroll', () => {
+  const long = { contentHeight: 2000, viewportHeight: 600 };
+
+  it('collapses past COLLAPSE_SCROLL_Y and opens again only above EXPAND_SCROLL_Y', () => {
+    expect(nextCollapsed(false, { ...long, y: COLLAPSE_SCROLL_Y })).toBe(false);
+    expect(nextCollapsed(false, { ...long, y: COLLAPSE_SCROLL_Y + 1 })).toBe(true);
+    // In between, it keeps whatever it was: no flicker at one offset.
+    expect(nextCollapsed(true, { ...long, y: 20 })).toBe(true);
+    expect(nextCollapsed(false, { ...long, y: 20 })).toBe(false);
+    expect(nextCollapsed(true, { ...long, y: EXPAND_SCROLL_Y })).toBe(false);
   });
 
-  it('pushes a header tab’s scene below the strip and drops the status bar gap from its header', () => {
-    expect(avatarSceneOptions('Plan')).toEqual({
-      sceneStyle: { backgroundColor: 'transparent', paddingTop: worldStripHeight() },
-      headerStatusBarHeight: 0,
-    });
-    expect(worldStripHeight()).toBeGreaterThanOrEqual(WORLD_HEADER_HEIGHT);
+  it('never collapses a screen that would stop scrolling once the strip is gone', () => {
+    const short = { contentHeight: 600 + COLLAPSE_SCROLL_Y + WORLD_HEADER_HEIGHT, viewportHeight: 600 };
+    expect(nextCollapsed(false, { ...short, y: COLLAPSE_SCROLL_Y + 10 })).toBe(false);
   });
 
-  it('leaves tabs without a zone unchanged', () => {
-    expect(avatarSceneOptions('Campaign')).toEqual({});
-    expect(avatarSceneOptions('Profile')).toEqual({});
+  it('hides the view and stops rendering while collapsed, keeping the zone', () => {
+    expect(
+      resolveWorldState({ ...base, collapseRequested: true, tab: 'Nutrition', screen: 'Diary' }),
+    ).toEqual({ zone: 'nutrition', shown: true, viewHeight: 0, render: 'hidden' });
   });
 });

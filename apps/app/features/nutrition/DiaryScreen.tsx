@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import EmptyState from '../../components/EmptyState';
+import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
 import NumberStepper from '../../components/NumberStepper';
 import BarcodeScanScreen from './BarcodeScanScreen';
 import CustomFoodForm from './CustomFoodForm';
@@ -56,6 +57,7 @@ function formatPortion(quantity: number, description: string): string {
 }
 
 export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   // Local calendar date, not UTC: an evening log must land on today, matching the dashboard.
   const [date] = useState(() => localDateString());
   const [loaded, setLoaded] = useState(false);
@@ -293,7 +295,12 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   const mealGroups = groupByMealSlot(entries);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="diary-screen">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      testID="diary-screen"
+      {...collapseWorldOnScroll}
+    >
       <Text style={styles.title}>Today&apos;s diary</Text>
 
       {error ? (

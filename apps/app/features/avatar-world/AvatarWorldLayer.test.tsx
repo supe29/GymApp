@@ -3,14 +3,10 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AppState, Pressable, Text, type AppStateStatus } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, type AppStateStatus } from 'react-native';
 
-import {
-  renderAvatarScreenLayout,
-  renderAvatarWorldLayout,
-  SEE_THROUGH_SCREEN_OPTIONS,
-  usePauseAvatarWorld,
-} from '.';
+import { renderAvatarWorldLayout, useCollapseAvatarWorldOnScroll, usePauseAvatarWorld } from '.';
+import { worldStripHeight } from './tabWorldConfig';
 
 // The real world needs WebGL; this stand-in records how it is mounted and driven.
 const mockMounts = { count: 0 };
@@ -38,7 +34,7 @@ const Stack = createNativeStackNavigator();
 function DashboardStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="DashboardHome" options={SEE_THROUGH_SCREEN_OPTIONS}>
+      <Stack.Screen name="DashboardHome">
         {({ navigation }) => (
           <Pressable onPress={() => navigation.navigate('Session')}>
             <Text>start session</Text>
@@ -60,6 +56,24 @@ function PlanWithDemo() {
   );
 }
 
+function NutritionDiary() {
+  return (
+    <ScrollView testID="diary-scroll" {...useCollapseAvatarWorldOnScroll()}>
+      <Text>diary</Text>
+    </ScrollView>
+  );
+}
+
+function scrollDiaryTo(y: number) {
+  fireEvent.scroll(screen.getByTestId('diary-scroll'), {
+    nativeEvent: {
+      contentOffset: { x: 0, y },
+      contentSize: { width: 400, height: 3000 },
+      layoutMeasurement: { width: 400, height: 600 },
+    },
+  });
+}
+
 function ProgressStack() {
   return (
     <Stack.Navigator>
@@ -78,14 +92,20 @@ function ProgressStack() {
 function TestTabs() {
   return (
     <NavigationContainer>
-      <Tabs.Navigator layout={renderAvatarWorldLayout} screenLayout={renderAvatarScreenLayout}>
+      <Tabs.Navigator layout={renderAvatarWorldLayout}>
         <Tabs.Screen name="Dashboard" component={DashboardStack} options={{ headerShown: false }} />
         <Tabs.Screen name="Plan" component={PlanWithDemo} />
+        <Tabs.Screen name="Nutrition" component={NutritionDiary} />
         <Tabs.Screen name="Progress" component={ProgressStack} options={{ headerShown: false }} />
         <Tabs.Screen name="Campaign">{() => <Text>campaign screen</Text>}</Tabs.Screen>
       </Tabs.Navigator>
     </NavigationContainer>
   );
+}
+
+function stripHeight(): number {
+  const layer = screen.getByTestId('avatar-world-layer', { includeHiddenElements: true });
+  return StyleSheet.flatten(layer.props.style).height as number;
 }
 
 function pressTab(name: string) {
@@ -125,31 +145,30 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     expect(await screen.findByText('session screen')).toBeTruthy();
   });
 
-  it('fades the header strip into the screen background, but not the full-screen world', async () => {
+  it('fades the strip’s lower edge into the screen background', async () => {
     render(<TestTabs />);
     await screen.findByText('start session');
-    expect(screen.queryByTestId('avatar-world-fade', { includeHiddenElements: true })).toBeNull();
-    pressTab('Plan');
     expect(screen.getByTestId('avatar-world-fade', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('hides and stops rendering behind an opaque Dashboard screen', async () => {
+  it('shows the strip on the Dashboard home, and removes it and stops rendering in a Session', async () => {
     render(<TestTabs />);
-    fireEvent.press(await screen.findByText('start session'));
+    const start = await screen.findByText('start session');
+    expect(stripHeight()).toBe(worldStripHeight(0));
+    fireEvent.press(start);
     await screen.findByText('session screen');
     expect(lastProps()).toMatchObject({ zone: 'workout', renderMode: 'hidden' });
+    expect(stripHeight()).toBe(0);
   });
 
-  it('hides on Campaign, keeping the last zone, and stops the render loop', async () => {
+  it('removes the strip on Campaign, keeping the last zone, and stops the render loop', async () => {
     render(<TestTabs />);
     await screen.findByText('start session');
     pressTab('Plan');
+    expect(stripHeight()).toBe(worldStripHeight(0));
     pressTab('Campaign');
     expect(lastProps()).toMatchObject({ zone: 'planning', renderMode: 'hidden' });
-    const layer = screen.getByTestId('avatar-world-layer', { includeHiddenElements: true });
-    expect(layer.props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ opacity: 0 })]),
-    );
+    expect(stripHeight()).toBe(0);
   });
 
   it('pauses on Body progress and resumes on Weight trend', async () => {
@@ -170,6 +189,25 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     expect(lastProps().renderMode).toBe('paused');
     fireEvent.press(screen.getByText('toggle demo'));
     expect(lastProps().renderMode).toBe('live');
+  });
+
+  it('collapses the strip when Nutrition scrolls down and opens it again at the top', async () => {
+    render(<TestTabs />);
+    await screen.findByText('start session');
+    pressTab('Nutrition');
+    await screen.findByText('diary');
+    expect(stripHeight()).toBe(worldStripHeight(0));
+    act(() => scrollDiaryTo(300));
+    expect(stripHeight()).toBe(0);
+    expect(lastProps().renderMode).toBe('hidden');
+    // Another tab is not collapsed by Nutrition's scroll.
+    pressTab('Plan');
+    expect(stripHeight()).toBe(worldStripHeight(0));
+    pressTab('Nutrition');
+    expect(stripHeight()).toBe(0);
+    act(() => scrollDiaryTo(0));
+    expect(stripHeight()).toBe(worldStripHeight(0));
+    expect(lastProps()).toMatchObject({ zone: 'nutrition', renderMode: 'live' });
   });
 
   it('stops rendering while the app is in the background', async () => {

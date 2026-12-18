@@ -1,6 +1,9 @@
 import {
   CAMERA_EASE_SECONDS,
+  CAMERA_FOV,
   cameraPoseFromEmpties,
+  FRAMED_HEIGHT,
+  framingDistance,
   easeInOutCubic,
   LOOK_HEIGHT,
   MAX_FRAME_DELTA_SECONDS,
@@ -92,6 +95,54 @@ describe('placeholder layout', () => {
   });
 });
 
+describe('framing (polish 1)', () => {
+  /** Where a world point lands on the strip, from 0 (top) to 1 (bottom), for a zone's pose. */
+  function screenY(zone: (typeof ZONE_IDS)[number], point: [number, number, number]): number {
+    const { position, target } = cameraPoseFromEmpties(PLACEHOLDER_EMPTIES[zone]);
+    const forward = target.map((t, i) => t - position[i]);
+    const len = Math.hypot(...forward);
+    const f = forward.map((v) => v / len);
+    const rel = point.map((p, i) => p - position[i]);
+    const depth = rel[0] * f[0] + rel[1] * f[1] + rel[2] * f[2];
+    // Camera up = world up made perpendicular to forward.
+    const up = [-f[0] * f[1], 1 - f[1] * f[1], -f[2] * f[1]];
+    const upLen = Math.hypot(...up);
+    const height = (rel[0] * up[0] + rel[1] * up[1] + rel[2] * up[2]) / upLen;
+    const halfView = depth * Math.tan((CAMERA_FOV * Math.PI) / 360);
+    return 0.5 - height / (2 * halfView);
+  }
+
+  it('shows the whole avatar (feet to head) inside the strip, above its faded lower fifth', () => {
+    for (const zone of ZONE_IDS) {
+      const spot = PLACEHOLDER_EMPTIES[zone].spot;
+      expect(screenY(zone, [spot[0], spot[1] + 1.8, spot[2]])).toBeGreaterThan(0.05);
+      expect(screenY(zone, [spot[0], spot[1], spot[2]])).toBeLessThan(0.85);
+    }
+  });
+
+  it('keeps every hero object fully in frame', () => {
+    for (const zone of ZONE_IDS) {
+      const theta = zoneRotationY(zone);
+      const [cx, , cz] = ZONE_CENTERS[zone];
+      for (const prop of ZONE_PROPS[zone].filter((p) => p.hero)) {
+        const [ox, oy, oz] = prop.offset;
+        const x = cx + ox * Math.cos(theta) + oz * Math.sin(theta);
+        const z = cz - ox * Math.sin(theta) + oz * Math.cos(theta);
+        expect(screenY(zone, [x, oy + prop.size[1] / 2, z])).toBeGreaterThan(0);
+        expect(screenY(zone, [x, oy - prop.size[1] / 2, z])).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('marks a hero object in every zone', () => {
+    for (const zone of ZONE_IDS) expect(ZONE_PROPS[zone].some((p) => p.hero)).toBe(true);
+  });
+
+  it('frames FRAMED_HEIGHT at the look point', () => {
+    expect(2 * framingDistance() * Math.tan((CAMERA_FOV * Math.PI) / 360)).toBeCloseTo(FRAMED_HEIGHT);
+  });
+});
+
 describe('one connected room (fix 2)', () => {
   const half = ROOM_SIZE / 2;
 
@@ -108,10 +159,10 @@ describe('one connected room (fix 2)', () => {
     }
   });
 
-  it('keeps camera paths short: every camera is within 1 m of the room centre', () => {
+  it('keeps camera paths short: every camera is within 1.5 m of the room centre', () => {
     for (const zone of ZONE_IDS) {
       const [x, , z] = PLACEHOLDER_EMPTIES[zone].cam;
-      expect(Math.hypot(x, z)).toBeLessThan(1);
+      expect(Math.hypot(x, z)).toBeLessThan(1.5);
     }
   });
 

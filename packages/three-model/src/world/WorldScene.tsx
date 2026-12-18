@@ -126,7 +126,7 @@ export default function WorldScene({
       <hemisphereLight args={['#d6dde8', '#2a2d33', 2.2]} />
       <ambientLight intensity={0.6} />
       <pointLight ref={rim} color={accentColor} intensity={10} distance={7} decay={1.6} />
-      <PlaceholderWorld visible={visibleZones(zone, leaving)} />
+      <PlaceholderWorld visible={visibleZones(zone, leaving)} accent={accentColor} />
       <CameraRig zone={zone} reducedMotion={reducedMotion} rim={rim} onSettled={onSettled} />
     </>
   );

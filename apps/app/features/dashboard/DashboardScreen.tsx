@@ -637,13 +637,14 @@ function CalorieRing({ ratio }: { ratio: number }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingBottom: 40 },
+  // The avatar world strip sits right above: start the content close under it.
+  content: { paddingTop: 4, paddingBottom: 40 },
   flex: { flex: 1 },
   bold: { fontWeight: '800' },
   gapTop: { marginTop: 4 },
   gapTopLg: { marginTop: 16 },
   errorScreen: { padding: 16, justifyContent: 'center' },
-  greetingBlock: { marginBottom: 18, marginTop: 8, gap: 4 },
+  greetingBlock: { marginBottom: 18, gap: 4 },
   inlineError: { justifyContent: 'space-between', gap: 8 },
   hero: {
     borderRadius: 24,

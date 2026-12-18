@@ -4,7 +4,7 @@
 import { Canvas } from '@react-three/fiber';
 
 import WorldScene from '../WorldScene';
-import { FOG_FAR } from '../worldLayout';
+import { CAMERA_FOV, FOG_FAR } from '../worldLayout';
 import { frameloopFor, type AvatarWorldProps } from '../worldTypes';
 
 export default function AvatarWorld({
@@ -22,7 +22,7 @@ export default function AvatarWorld({
       style={{ width: '100%', height: '100%', pointerEvents: 'none' }}
     >
       <Canvas
-        camera={{ fov: 45, near: 0.1, far: FOG_FAR + 5 }}
+        camera={{ fov: CAMERA_FOV, near: 0.1, far: FOG_FAR + 5 }}
         dpr={[1, 2]}
         shadows={false}
         frameloop={frameloopFor(renderMode)}

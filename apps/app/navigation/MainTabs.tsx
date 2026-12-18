@@ -6,12 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import TabIcon, { type TabIconName } from '../components/TabIcon';
-import {
-  avatarSceneOptions,
-  renderAvatarScreenLayout,
-  renderAvatarWorldLayout,
-  SEE_THROUGH_SCREEN_OPTIONS,
-} from '../features/avatar-world';
+import { renderAvatarWorldLayout } from '../features/avatar-world';
 import { colors } from '../theme/theme';
 import CampaignNavigator from '../features/campaign/CampaignNavigator';
 import CampaignToggle from '../features/campaign/CampaignToggle';
@@ -131,7 +126,7 @@ function FocusRefreshingDashboard({
 function DashboardStackNavigator({ client, userId }: { client: GymSupabaseClient; userId: string }) {
   return (
     <DashboardStack.Navigator screenOptions={{ ...stackScreenOptions, headerShown: false }}>
-      <DashboardStack.Screen name="DashboardHome" options={SEE_THROUGH_SCREEN_OPTIONS}>
+      <DashboardStack.Screen name="DashboardHome">
         {({ navigation }) => <FocusRefreshingDashboard client={client} userId={userId} navigation={navigation} />}
       </DashboardStack.Screen>
       <DashboardStack.Screen name="Session" options={{ headerShown: true, title: 'Session' }}>
@@ -289,7 +284,6 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
     <BodyVariantProvider client={client} userId={userId}>
         <Tabs.Navigator
           layout={renderAvatarWorldLayout}
-          screenLayout={renderAvatarScreenLayout}
           screenOptions={({ route }) => ({
             headerShown: false,
             tabBarActiveTintColor: colors.accent,
@@ -305,7 +299,6 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
             tabBarIcon: ({ color, size }) => (
               <TabIcon name={TAB_ICONS[route.name] ?? 'dashboard'} color={color} size={size} />
             ),
-            ...avatarSceneOptions(route.name),
           })}
         >
           <Tabs.Screen name="Dashboard">{() => <DashboardStackNavigator client={client} userId={userId} />}</Tabs.Screen>

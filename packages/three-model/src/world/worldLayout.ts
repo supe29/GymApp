@@ -11,8 +11,21 @@ export type Vec3 = [number, number, number];
 export const CAMERA_EASE_SECONDS = 1;
 /** A frame longer than this (after a pause or the app waking) counts as this long. */
 export const MAX_FRAME_DELTA_SECONDS = 0.1;
-/** The camera looks at this height above the avatar's spot (about chest height). */
-export const LOOK_HEIGHT = 1;
+/**
+ * The camera looks at this height above the avatar's spot: a little below the
+ * avatar's middle, so the figure sits centred in the part of the strip above
+ * its faded lower edge.
+ */
+export const LOOK_HEIGHT = 0.8;
+/** Vertical field of view of the world camera, in degrees (both adapters). */
+export const CAMERA_FOV = 45;
+/**
+ * How much height the strip shows at the avatar's spot: the avatar (about
+ * 1.75 m) with room above its head, and the zone's hero object behind it.
+ */
+export const FRAMED_HEIGHT = 2.6;
+/** The camera stands this much above the look point, looking slightly down. */
+export const CAMERA_RISE = 0.4;
 /** Side of the one square room that holds all four zones, in metres. */
 export const ROOM_SIZE = 12;
 export const WALL_HEIGHT = 3.2;
@@ -72,32 +85,37 @@ export interface PlaceholderProp {
   /** Offset from the zone centre. */
   offset: Vec3;
   color: string;
+  /** Part of the zone's hero object: lighter, with a faint accent outline, so it reads on the dark. */
+  hero?: boolean;
 }
+
+/** Opacity of the accent outline on hero objects: a hint of lime, not a glow. */
+export const HERO_EDGE_OPACITY = 0.35;
 
 /** Recognisable silhouettes: a squat rack, a desk, a kitchen counter, a podium. */
 export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
   workout: [
-    { size: [0.15, 2.2, 0.15], offset: [-1.1, 1.1, -1.6], color: '#5d636b' },
-    { size: [0.15, 2.2, 0.15], offset: [1.1, 1.1, -1.6], color: '#5d636b' },
-    { size: [2.6, 0.08, 0.08], offset: [0, 1.5, -1.6], color: '#80868d' },
+    { size: [0.15, 2.2, 0.15], offset: [-1.1, 1.1, -1.6], color: '#717880', hero: true },
+    { size: [0.15, 2.2, 0.15], offset: [1.1, 1.1, -1.6], color: '#717880', hero: true },
+    { size: [2.6, 0.08, 0.08], offset: [0, 1.5, -1.6], color: '#9aa0a7', hero: true },
     { size: [0.1, 0.5, 0.5], offset: [-1.25, 1.5, -1.6], color: '#24272c' },
     { size: [0.1, 0.5, 0.5], offset: [1.25, 1.5, -1.6], color: '#24272c' },
   ],
   planning: [
-    { size: [1.8, 0.08, 0.9], offset: [0, 0.78, -1.2], color: '#4a3c2e' },
+    { size: [1.8, 0.08, 0.9], offset: [0, 0.78, -1.2], color: '#614e3b', hero: true },
     { size: [0.08, 0.78, 0.8], offset: [-0.8, 0.39, -1.2], color: '#3a2f25' },
     { size: [0.08, 0.78, 0.8], offset: [0.8, 0.39, -1.2], color: '#3a2f25' },
     { size: [0.45, 0.04, 0.32], offset: [0.2, 0.84, -1.1], color: '#9a968d' },
   ],
   nutrition: [
-    { size: [2.4, 0.95, 0.7], offset: [0, 0.475, -1.5], color: '#3b3d40' },
-    { size: [2.4, 0.06, 0.74], offset: [0, 0.98, -1.5], color: '#55595e' },
+    { size: [2.4, 0.95, 0.7], offset: [0, 0.475, -1.5], color: '#4a4d51', hero: true },
+    { size: [2.4, 0.06, 0.74], offset: [0, 0.98, -1.5], color: '#6c7177', hero: true },
     { size: [0.35, 0.12, 0.35], offset: [-0.5, 1.07, -1.45], color: '#7d7158' },
     { size: [0.3, 0.25, 0.3], offset: [0.6, 1.13, -1.45], color: '#6e4f47' },
   ],
   progress: [
     { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#3a3a3f' },
-    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#56616b' },
+    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#6c7884', hero: true },
   ],
 };
 
@@ -110,12 +128,23 @@ export interface ZoneEmpties {
 /** Height of the floor's top surface, where the avatar stands. */
 const FLOOR_TOP = 0;
 /**
- * How far the camera stands from the zone centre, towards the middle of the
- * room. Every camera ends up close to the centre, so a zone change is mostly a
- * turn on the spot: short paths, and the view always sweeps across walls.
+ * How far from the look point the camera stands so the strip shows
+ * FRAMED_HEIGHT there, at CAMERA_FOV.
  */
-const CAMERA_DISTANCE = 3.8;
-const CAMERA_HEIGHT = 2.4;
+export function framingDistance(
+  framedHeight = FRAMED_HEIGHT,
+  fovDegrees = CAMERA_FOV,
+): number {
+  return framedHeight / (2 * Math.tan((fovDegrees * Math.PI) / 360));
+}
+
+/**
+ * The camera stands in front of the spot, towards the middle of the room.
+ * Every camera ends up near the centre, so a zone change is mostly a turn on
+ * the spot: short paths, and the view always sweeps across walls.
+ */
+const CAMERA_DISTANCE = Math.sqrt(framingDistance() ** 2 - CAMERA_RISE ** 2);
+const CAMERA_HEIGHT = LOOK_HEIGHT + CAMERA_RISE;
 
 function placeholderEmpties(zone: ZoneId): ZoneEmpties {
   const [cx, , cz] = ZONE_CENTERS[zone];

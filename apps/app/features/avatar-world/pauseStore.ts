@@ -1,23 +1,53 @@
-// Phase 18 (NFR-9): lets a screen that opens its own 3D view on demand (Plan's
-// exercise demo) pause the avatar world while that view is showing and the
-// screen is focused. A tiny external store, so no new dependency.
+// Phase 18 (NFR-9, FR-11.2): lets a screen ask something of the avatar world
+// while it is focused — pause it (Plan's on-demand exercise demo opens its own
+// 3D view), or collapse the strip (the screen has scrolled its content up).
+// Tiny external stores, so no new dependency; a request ends when the screen
+// blurs or unmounts.
 
 import { NavigationContext } from '@react-navigation/native';
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
-const requests = new Set<symbol>();
-const listeners = new Set<() => void>();
+import { nextCollapsed } from './tabWorldConfig';
 
-function emit() {
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
+/** A set of open requests; the world reacts while any is open. */
+function createRequestStore(name: string) {
+  const requests = new Set<symbol>();
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const listener of listeners) listener();
   };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+  /** Holds a request open while `on` is true. */
+  function useRequest(on: boolean): void {
+    useEffect(() => {
+      if (!on) return;
+      const token = Symbol(name);
+      requests.add(token);
+      emit();
+      return () => {
+        requests.delete(token);
+        emit();
+      };
+    }, [on]);
+  }
+  function useAnyRequest(): boolean {
+    return useSyncExternalStore(
+      subscribe,
+      () => requests.size > 0,
+      () => false,
+    );
+  }
+  return { useRequest, useAnyRequest };
 }
+
+const pauseStore = createRequestStore('avatar-world-pause');
+const collapseStore = createRequestStore('avatar-world-collapse');
 
 /** Focus of the surrounding screen; `true` when rendered outside a navigator (e.g. in tests). */
 function useScreenFocused(): boolean {
@@ -38,24 +68,42 @@ function useScreenFocused(): boolean {
 
 /** Pauses the avatar world while `active` is true and this screen is focused. */
 export function usePauseAvatarWorld(active = true): void {
-  const on = useScreenFocused() && active;
-  useEffect(() => {
-    if (!on) return;
-    const token = Symbol('avatar-world-pause');
-    requests.add(token);
-    emit();
-    return () => {
-      requests.delete(token);
-      emit();
-    };
-  }, [on]);
+  pauseStore.useRequest(useScreenFocused() && active);
 }
 
 /** Whether any screen currently asks the world to pause. */
 export function useAvatarWorldPauseRequested(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => requests.size > 0,
-    () => false,
-  );
+  return pauseStore.useAnyRequest();
+}
+
+/**
+ * Collapses the world strip while this screen is focused and scrolled down,
+ * and opens it again near the top. Spread the result onto the screen's
+ * ScrollView. The scroll itself stays native; React state changes only when
+ * the strip flips, and the strip's height animates on the UI thread.
+ */
+export function useCollapseAvatarWorldOnScroll(): {
+  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  scrollEventThrottle: number;
+} {
+  const [collapsed, setCollapsed] = useState(false);
+  const collapsedRef = useRef(false);
+  collapseStore.useRequest(useScreenFocused() && collapsed);
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const next = nextCollapsed(collapsedRef.current, {
+      y: contentOffset.y,
+      contentHeight: contentSize.height,
+      viewportHeight: layoutMeasurement.height,
+    });
+    if (next === collapsedRef.current) return;
+    collapsedRef.current = next;
+    setCollapsed(next);
+  }, []);
+  return { onScroll, scrollEventThrottle: 16 };
+}
+
+/** Whether a focused screen has collapsed the strip. */
+export function useAvatarWorldCollapseRequested(): boolean {
+  return collapseStore.useAnyRequest();
 }

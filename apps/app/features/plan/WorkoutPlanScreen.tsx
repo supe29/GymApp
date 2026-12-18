@@ -36,7 +36,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import ExerciseDemoPanel, { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import { getSupabaseClient } from '../../lib/supabaseClient';
-import { usePauseAvatarWorld } from '../avatar-world/pauseStore';
+import { useCollapseAvatarWorldOnScroll, usePauseAvatarWorld } from '../avatar-world/pauseStore';
 import { useExerciseMuscles } from '../exercise-demo/useExerciseMuscles';
 import DayFocusEditor from './DayFocusEditor';
 import MissedSessionCard from './MissedSessionCard';
@@ -126,6 +126,7 @@ export default function WorkoutPlanScreen({
   const [openDemoRowId, setOpenDemoRowId] = useState<string | null>(null);
   // NFR-9: only one 3D view renders at a time — pause the avatar world while a demo is open.
   usePauseAvatarWorld(openDemoRowId !== null);
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   const exerciseMuscles = useExerciseMuscles(client);
 
   const [profileDays, setProfileDays] = useState<{
@@ -547,7 +548,12 @@ export default function WorkoutPlanScreen({
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="plan-screen">
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      testID="plan-screen"
+      {...collapseWorldOnScroll}
+    >
       <Text style={styles.title}>{currentPlan.splitType.replace('_', ' ')}</Text>
       <Text testID="plan-version-badge" style={styles.versionBadge}>
         v{currentPlan.planVersion}

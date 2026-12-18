@@ -4,10 +4,12 @@
 // have, so the camera code reads them the same way from either. Procedural
 // geometry only: no asset licence.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
 import {
+  DEFAULT_WORLD_THEME,
+  HERO_EDGE_OPACITY,
   PLACEHOLDER_EMPTIES,
   ROOM_FLOOR_COLOR,
   ROOM_SIZE,
@@ -24,13 +26,28 @@ import {
 } from './worldLayout';
 import { camEmptyName, spotEmptyName, ZONE_IDS, ZONE_NAMES, type ZoneId } from './worldTypes';
 
-function Block({ prop }: { prop: PlaceholderProp }) {
+function Block({ prop, accent }: { prop: PlaceholderProp; accent: string }) {
   const color = useMemo(() => new THREE.Color(prop.color), [prop.color]);
+  const [w, h, d] = prop.size;
+  // A hero block gets a faint accent outline: it reads against the dark room
+  // the way a rim light would, without lighting the whole scene lime.
+  const edges = useMemo(
+    () => (prop.hero ? new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)) : null),
+    [prop.hero, w, h, d],
+  );
+  useEffect(() => () => edges?.dispose(), [edges]);
   return (
-    <mesh position={prop.offset}>
-      <boxGeometry args={prop.size} />
-      <meshLambertMaterial color={color} />
-    </mesh>
+    <group position={prop.offset}>
+      <mesh>
+        <boxGeometry args={prop.size} />
+        <meshLambertMaterial color={color} />
+      </mesh>
+      {edges ? (
+        <lineSegments geometry={edges}>
+          <lineBasicMaterial color={accent} transparent opacity={HERO_EDGE_OPACITY} />
+        </lineSegments>
+      ) : null}
+    </group>
   );
 }
 
@@ -55,7 +72,14 @@ const WALLS: [Vec3, Vec3][] = [
   ],
 ];
 
-export default function PlaceholderWorld({ visible }: { visible: readonly ZoneId[] }) {
+export default function PlaceholderWorld({
+  visible,
+  accent = DEFAULT_WORLD_THEME.accent,
+}: {
+  visible: readonly ZoneId[];
+  /** The app's accent, for the hero objects' outline. */
+  accent?: string;
+}) {
   return (
     <group name="PlaceholderWorld">
       <mesh position={[0, -0.05, 0]}>
@@ -82,7 +106,7 @@ export default function PlaceholderWorld({ visible }: { visible: readonly ZoneId
             <meshLambertMaterial color={ZONE_COLORS[zone]} />
           </mesh>
           {ZONE_PROPS[zone].map((prop, i) => (
-            <Block key={i} prop={prop} />
+            <Block key={i} prop={prop} accent={accent} />
           ))}
         </group>
       ))}

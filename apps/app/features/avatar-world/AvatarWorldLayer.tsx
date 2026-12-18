@@ -1,32 +1,41 @@
 // Phase 18 (spec.md FR-11.1, NFR-9, UX-14): the one persistent avatar world.
 // MainTabs passes `renderAvatarWorldLayout` as the tab navigator's `layout`, so
-// this renders once for the navigator's whole life, behind every tab screen,
-// and is never remounted by a tab change. It reads the tab navigator's state
-// (with nested stack states) to pick the zone and whether to render.
+// this renders once for the navigator's whole life and is never remounted by a
+// tab change. It reads the tab navigator's state (with nested stack states) to
+// pick the zone, whether the strip shows, and whether it renders.
+//
+// Layout: a column of [world strip, tab navigator]. The strip is its own
+// opaque area above the tabs, so no tab screen has to be see-through (on web,
+// a see-through screen also shows the other tabs' screens kept behind it).
+// While the strip is shown it covers the status bar, so the navigator below it
+// gets a top inset of 0 and its headers add no status-bar gap. The world view
+// itself starts below the status bar, so nothing in it hides under the clock.
+// A screen that scrolls its content up collapses the strip to just the status
+// bar area; the height animates on the UI thread (Reanimated).
 
-import {
-  ThemeProvider,
-  useTheme,
-  type ParamListBase,
-  type RouteProp,
-} from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 import { AvatarWorld, type ZoneId } from 'three-model';
 
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
 import { useMotion } from '../../components/fx/motion';
 import { colors } from '../../theme/theme';
-import { useAvatarWorldPauseRequested } from './pauseStore';
+import { useAvatarWorldCollapseRequested, useAvatarWorldPauseRequested } from './pauseStore';
 import {
-  AVATAR_TABS,
   focusedRoute,
   resolveWorldState,
+  WORLD_HEADER_HEIGHT,
   worldStripHeight,
   type NavStateLike,
-  type WorldDisplayMode,
 } from './tabWorldConfig';
 
 /** True while the app is in the foreground (web: while the page is visible). */
@@ -43,96 +52,107 @@ function useAppActive(): boolean {
   return active;
 }
 
-export function AvatarWorldLayer({
-  state,
-  children,
-}: {
-  state: NavStateLike;
-  children: ReactNode;
-}) {
+function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; children: ReactNode }) {
   const { tab, screen } = focusedRoute(state);
   const appActive = useAppActive();
   const pauseRequested = useAvatarWorldPauseRequested();
+  const collapseRequested = useAvatarWorldCollapseRequested();
   const { reduced } = useMotion();
   const lastZone = useRef<ZoneId>('workout');
-  const lastMode = useRef<WorldDisplayMode>('full');
+  const insets = useSafeAreaInsets();
+  const belowStripInsets = useMemo(() => ({ ...insets, top: 0 }), [insets]);
 
   const world = resolveWorldState({
     tab,
     screen,
     appActive,
     pauseRequested,
+    collapseRequested,
     lastZone: lastZone.current,
   });
   lastZone.current = world.zone;
-  // On tabs with no zone the world is hidden; keep its size so the canvas isn't resized for nothing.
-  const mode = world.mode ?? lastMode.current;
-  lastMode.current = mode;
+  // The canvas keeps its last open height while the strip collapses, so it never resizes.
+  const lastViewHeight = useRef(world.viewHeight || WORLD_HEADER_HEIGHT);
+  if (world.viewHeight > 0) lastViewHeight.current = world.viewHeight;
+  const canvasHeight = lastViewHeight.current;
+  const stripHeight = world.shown ? worldStripHeight(insets.top, world.viewHeight) : 0;
+  // Collapsing and opening animate; arriving on or leaving a strip screen is a cut.
+  const wasShown = useRef(world.shown);
+  const animate = !reduced && wasShown.current && world.shown;
+  wasShown.current = world.shown;
+  const stripStyle = useAnimatedStyle(
+    () => ({
+      height: animate ? withTiming(stripHeight, { duration: COLLAPSE_MS }) : stripHeight,
+    }),
+    [stripHeight, animate],
+  );
 
   return (
     <View style={styles.root}>
-      <View
+      <Animated.View
         testID="avatar-world-layer"
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         aria-hidden
-        style={[
-          styles.world,
-          mode === 'header' ? { height: worldStripHeight() } : styles.fill,
-          world.render === 'hidden' && styles.hidden,
-        ]}
+        style={[styles.strip, stripStyle]}
       >
-        <ThreeErrorBoundary label="AvatarWorld" fallback={() => null}>
-          <AvatarWorld
-            zone={world.zone}
-            renderMode={world.render}
-            reducedMotion={reduced}
-            backgroundColor={colors.bg}
-            accentColor={colors.accent}
-            testID="avatar-world"
-          />
-        </ThreeErrorBoundary>
-        {mode === 'header' ? (
-          // The strip's lower edge fades into the screen background: no hard edge.
+        <View testID="avatar-world-view" style={{ marginTop: insets.top, height: canvasHeight }}>
+          <ThreeErrorBoundary label="AvatarWorld" fallback={() => null}>
+            <AvatarWorld
+              zone={world.zone}
+              renderMode={world.render}
+              reducedMotion={reduced}
+              backgroundColor={colors.bg}
+              accentColor={colors.accent}
+              testID="avatar-world"
+            />
+          </ThreeErrorBoundary>
+          {/* The view's top edge fades out under the status bar area… */}
           <LinearGradient
-            testID="avatar-world-fade"
             pointerEvents="none"
-            colors={[STRIP_FADE_TOP, colors.bg]}
-            style={styles.fade}
+            colors={[colors.bg, STRIP_FADE_TOP]}
+            style={styles.topFade}
           />
-        ) : null}
-      </View>
-      {children}
+        </View>
+        {/* …and the strip's lower edge into the screen background: no hard edge. */}
+        <LinearGradient
+          testID="avatar-world-fade"
+          pointerEvents="none"
+          colors={[STRIP_FADE_TOP, colors.bg]}
+          style={styles.fade}
+        />
+      </Animated.View>
+      <SafeAreaInsetsContext.Provider value={world.shown ? belowStripInsets : insets}>
+        <View style={styles.tabs}>{children}</View>
+      </SafeAreaInsetsContext.Provider>
     </View>
   );
 }
 
 /**
- * Wraps each tab's content (MainTabs' `screenLayout`):
- * - `full` tabs get a transparent theme background, so their stack's screens
- *   are see-through where they ask to be (web paints the theme background);
- * - `header` tabs get a top inset of 0, because their stack headers sit below
- *   the strip, not under the status bar.
+ * Like the tab navigator's own SafeAreaProviderCompat: real insets on native,
+ * none on web (and in tests, where native metrics are missing).
  */
-function AvatarScreenLayout({ tab, children }: { tab: string; children: ReactNode }) {
-  const mode = AVATAR_TABS[tab]?.mode;
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const seeThroughTheme = useMemo(
-    () => ({ ...theme, colors: { ...theme.colors, background: 'transparent' } }),
-    [theme],
+const INITIAL_METRICS =
+  Platform.OS === 'web' || !initialWindowMetrics
+    ? {
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }
+    : initialWindowMetrics;
+
+/**
+ * The app has no SafeAreaProvider above the tab navigator (the navigator makes
+ * its own, inside this layout), so the layer brings one: it needs the insets
+ * itself, and the navigator then uses the insets this layer hands down.
+ */
+export function AvatarWorldLayer(props: { state: NavStateLike; children: ReactNode }) {
+  return (
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS} style={styles.root}>
+      <AvatarWorldLayerInner {...props} />
+    </SafeAreaProvider>
   );
-  const stripInsets = useMemo(() => ({ ...insets, top: 0 }), [insets]);
-  if (mode === 'full') return <ThemeProvider value={seeThroughTheme}>{children}</ThemeProvider>;
-  if (mode === 'header') {
-    return (
-      <SafeAreaInsetsContext.Provider value={stripInsets}>
-        {children}
-      </SafeAreaInsetsContext.Provider>
-    );
-  }
-  return <>{children}</>;
 }
 
 /** For `Tabs.Navigator layout={…}`. */
@@ -146,25 +166,17 @@ export function renderAvatarWorldLayout({
   return <AvatarWorldLayer state={state}>{children}</AvatarWorldLayer>;
 }
 
-/** For `Tabs.Navigator screenLayout={…}`. */
-export function renderAvatarScreenLayout({
-  route,
-  children,
-}: {
-  route: RouteProp<ParamListBase>;
-  children: ReactNode;
-}): ReactElement {
-  return <AvatarScreenLayout tab={route.name}>{children}</AvatarScreenLayout>;
-}
-
 /** The screen background at zero opacity, so the fade doesn't pass through grey. */
 const STRIP_FADE_TOP = `${colors.bg}00`;
-const STRIP_FADE_HEIGHT = 64;
+const STRIP_FADE_HEIGHT = 36;
+const TOP_FADE_HEIGHT = 16;
+/** How long the strip takes to collapse or open. */
+const COLLAPSE_MS = 220;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  world: { position: 'absolute', top: 0, left: 0, right: 0 },
-  fill: { bottom: 0 },
-  hidden: { opacity: 0 },
+  strip: { overflow: 'hidden', backgroundColor: colors.bg },
+  tabs: { flex: 1 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STRIP_FADE_HEIGHT },
+  topFade: { position: 'absolute', left: 0, right: 0, top: 0, height: TOP_FADE_HEIGHT },
 });
