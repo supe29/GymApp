@@ -89,10 +89,61 @@ export interface PlaceholderProp {
   hero?: boolean;
   /** Turn about the vertical axis, in the zone's frame. */
   rotationY?: number;
+  /** Tilt within the prop's own front plane (applied before rotationY). */
+  rotationZ?: number;
 }
 
 /** Opacity of the accent outline on hero objects: a hint of lime, not a glow. */
 export const HERO_EDGE_OPACITY = 0.35;
+
+/** Where the Progress mirror stands (zone frame): off to one side, angled at the podium. */
+const MIRROR_CENTRE: Vec3 = [-1.6, 1.0, -1.1];
+const MIRROR_TURN = 0.7;
+
+/** A point `across` metres along the mirror's face and `out` metres in front of it, at height `y`. */
+function onMirror(across: number, y: number, out: number): Vec3 {
+  const [mx, , mz] = MIRROR_CENTRE;
+  return [
+    mx + across * Math.cos(MIRROR_TURN) + out * Math.sin(MIRROR_TURN),
+    y,
+    mz - across * Math.sin(MIRROR_TURN) + out * Math.cos(MIRROR_TURN),
+  ];
+}
+
+/**
+ * The mirror: a frame with the faint lime outline, dark glass a little in
+ * front of it, and two pale diagonal streaks that read as a reflection —
+ * instead of one blank slab.
+ */
+const MIRROR: PlaceholderProp[] = [
+  {
+    size: [0.9, 1.9, 0.05],
+    offset: onMirror(0, 1.0, 0),
+    color: '#3a4048',
+    hero: true,
+    rotationY: MIRROR_TURN,
+  },
+  {
+    size: [0.8, 1.8, 0.02],
+    offset: onMirror(0, 1.0, 0.035),
+    color: '#161c22',
+    rotationY: MIRROR_TURN,
+  },
+  {
+    size: [0.07, 1.1, 0.005],
+    offset: onMirror(-0.12, 1.15, 0.05),
+    color: '#55616d',
+    rotationY: MIRROR_TURN,
+    rotationZ: -0.45,
+  },
+  {
+    size: [0.03, 0.8, 0.005],
+    offset: onMirror(0.08, 1.0, 0.05),
+    color: '#46515c',
+    rotationY: MIRROR_TURN,
+    rotationZ: -0.45,
+  },
+];
 
 /** Recognisable silhouettes: a squat rack, a desk, a kitchen counter, a podium. */
 export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
@@ -117,14 +168,7 @@ export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
   ],
   progress: [
     { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#3a3a3f', hero: true },
-    // The mirror stands off to one side, angled at the podium: it doesn't frame the avatar.
-    {
-      size: [1.0, 2.0, 0.08],
-      offset: [-1.6, 1.0, -1.1],
-      color: '#6c7884',
-      hero: true,
-      rotationY: 0.7,
-    },
+    ...MIRROR,
   ],
 };
 

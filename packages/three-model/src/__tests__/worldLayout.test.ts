@@ -163,9 +163,23 @@ describe('framing (polish 1)', () => {
   });
 
   it('keeps the Progress mirror off to the side, angled, not framing the avatar', () => {
-    const mirror = ZONE_PROPS.progress.find((p) => p.size[1] >= 2)!;
-    expect(Math.abs(mirror.offset[0])).toBeGreaterThan(1);
-    expect(mirror.rotationY).toBeDefined();
+    const mirror = ZONE_PROPS.progress.filter((p) => p.rotationY !== undefined);
+    expect(mirror.length).toBeGreaterThan(1);
+    for (const part of mirror) expect(Math.abs(part.offset[0])).toBeGreaterThan(1);
+  });
+
+  it('draws the mirror as a lime-edged frame, dark glass and reflection streaks, not one slab', () => {
+    const mirror = ZONE_PROPS.progress.filter((p) => p.rotationY !== undefined);
+    const frame = mirror.find((p) => p.hero)!;
+    const glass = mirror.find((p) => !p.hero && p.rotationZ === undefined)!;
+    const streaks = mirror.filter((p) => p.rotationZ !== undefined);
+    expect(frame).toBeDefined();
+    expect(glass.size[0]).toBeLessThan(frame.size[0]);
+    expect(streaks.length).toBeGreaterThanOrEqual(2);
+    // The glass is darker than the frame.
+    const lum = (hex: string) =>
+      parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+    expect(lum(glass.color)).toBeLessThan(lum(frame.color));
   });
 
   it('marks a hero object in every zone', () => {
