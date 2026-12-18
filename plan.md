@@ -688,6 +688,9 @@ AC-34–AC-37 pass on web, iOS and Android. AC-9 and AC-10 still pass. Curated p
 ### Dependencies
 Phase 6 (nutrition targets), Phase 9 (food items, food log), Phase 1 (RLS pattern). The seed uses the USDA generic-food data already reviewed in `/docs/licensing/food-dataset-licenses.md`, so no new licensing gate is needed.
 
+### Follow-up
+- `apps/app/components/ExerciseDemoPanel.tsx` polls `measureInWindow` every 250 ms on native and recreates the 3D view when the panel comes back within 300 px of the viewport. Check on a device that this doesn't cause the blank demo or scroll jank; consider `onLayout` plus the scroll view's viewability callbacks instead of polling.
+
 ---
 
 ## Phase 18 — Avatar World
