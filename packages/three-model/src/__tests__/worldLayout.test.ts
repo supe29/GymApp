@@ -14,6 +14,8 @@ import {
   ZONE_CENTERS,
   ZONE_COLORS,
   ZONE_PROPS,
+  ROOM_SIZE,
+  zoneRotationY,
   type CameraPose,
   type CameraTransition,
 } from '../world/worldLayout';
@@ -90,12 +92,58 @@ describe('placeholder layout', () => {
   });
 });
 
+describe('one connected room (fix 2)', () => {
+  const half = ROOM_SIZE / 2;
+
+  it('puts every zone, spot and camera inside the one room', () => {
+    for (const zone of ZONE_IDS) {
+      for (const [x, , z] of [
+        ZONE_CENTERS[zone],
+        PLACEHOLDER_EMPTIES[zone].cam,
+        PLACEHOLDER_EMPTIES[zone].spot,
+      ]) {
+        expect(Math.abs(x)).toBeLessThan(half);
+        expect(Math.abs(z)).toBeLessThan(half);
+      }
+    }
+  });
+
+  it('keeps camera paths short: every camera is within 1 m of the room centre', () => {
+    for (const zone of ZONE_IDS) {
+      const [x, , z] = PLACEHOLDER_EMPTIES[zone].cam;
+      expect(Math.hypot(x, z)).toBeLessThan(1);
+    }
+  });
+
+  it('turns each zone so its props stand towards its corner, away from the camera', () => {
+    for (const zone of ZONE_IDS) {
+      const theta = zoneRotationY(zone);
+      // Local -z after the turn, in world space.
+      const back = [-Math.sin(theta), -Math.cos(theta)];
+      const [cx, , cz] = ZONE_CENTERS[zone];
+      const outward = [cx / Math.hypot(cx, cz), cz / Math.hypot(cx, cz)];
+      expect(back[0]).toBeCloseTo(outward[0]);
+      expect(back[1]).toBeCloseTo(outward[1]);
+    }
+  });
+});
+
 describe('visibleZones (NFR-9: hide far zones)', () => {
   it('shows the active zone and its two neighbours, hiding the diagonal one', () => {
     expect(visibleZones('workout').sort()).toEqual(['planning', 'progress', 'workout']);
     expect(visibleZones('planning').sort()).toEqual(['nutrition', 'planning', 'workout']);
     expect(visibleZones('nutrition')).not.toContain('workout');
     expect(visibleZones('progress')).not.toContain('planning');
+  });
+
+  it('keeps the zone being left visible until the camera arrives, even a diagonal one', () => {
+    expect(visibleZones('nutrition', 'workout').sort()).toEqual([
+      'nutrition',
+      'planning',
+      'progress',
+      'workout',
+    ]);
+    expect(visibleZones('nutrition', 'planning')).toHaveLength(3);
   });
 });
 

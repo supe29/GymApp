@@ -13,19 +13,33 @@ export const CAMERA_EASE_SECONDS = 1;
 export const MAX_FRAME_DELTA_SECONDS = 0.1;
 /** The camera looks at this height above the avatar's spot (about chest height). */
 export const LOOK_HEIGHT = 1;
-/** Side of one zone's floor tile, in metres. */
-export const ZONE_SIZE = 7;
+/** Side of the one square room that holds all four zones, in metres. */
+export const ROOM_SIZE = 12;
+export const WALL_HEIGHT = 3.2;
+export const WALL_THICKNESS = 0.2;
+/** Side of a zone's floor mat. */
+export const ZONE_SIZE = 3.6;
 
 /**
- * Zones are the four corners of one room, in ring order, so each zone is
- * next to two others and diagonal to one (the one hidden, NFR-9).
+ * Zones are the four corners of one room (an apartment gym), in ring order, so
+ * each zone is next to two others and diagonal to one (the one hidden, NFR-9).
+ * The floor and walls are continuous, so a camera move never shows a void.
  */
 export const ZONE_CENTERS: Record<ZoneId, Vec3> = {
-  workout: [-5, 0, -5],
-  planning: [5, 0, -5],
-  nutrition: [5, 0, 5],
-  progress: [-5, 0, 5],
+  workout: [-3, 0, -3],
+  planning: [3, 0, -3],
+  nutrition: [3, 0, 3],
+  progress: [-3, 0, 3],
 };
+
+/**
+ * The zone's turn about the vertical axis, so its local -z (where its props
+ * stand) points into the room's corner, away from the camera near the centre.
+ */
+export function zoneRotationY(zone: ZoneId): number {
+  const [cx, , cz] = ZONE_CENTERS[zone];
+  return Math.atan2(-cx, -cz);
+}
 
 /** The world's colours. The app passes its own background and accent (theme.ts). */
 export interface WorldTheme {
@@ -38,10 +52,10 @@ export interface WorldTheme {
 export const DEFAULT_WORLD_THEME: WorldTheme = { background: '#0b0d10', accent: '#c6ff3d' };
 
 /** Fog starts a little past the active zone's spot and swallows everything beyond the room. */
-export const FOG_NEAR = 7;
-export const FOG_FAR = 19;
+export const FOG_NEAR = 6;
+export const FOG_FAR = 16;
 
-/** Dark, near-neutral floor tones per zone: rubber mat, dark oak, slate tile, charcoal. */
+/** Dark, near-neutral mat tones per zone on the shared floor: rubber, dark oak, slate, charcoal. */
 export const ZONE_COLORS: Record<ZoneId, string> = {
   workout: '#1b1d21',
   planning: '#231f1b',
@@ -49,7 +63,8 @@ export const ZONE_COLORS: Record<ZoneId, string> = {
   progress: '#1e1d23',
 };
 
-export const ROOM_FLOOR_COLOR = '#15171a';
+export const ROOM_FLOOR_COLOR = '#1c1e22';
+export const WALL_COLOR = '#2a2d33';
 
 /** A simple block standing in for furniture until `world.glb` exists. */
 export interface PlaceholderProp {
@@ -92,10 +107,14 @@ export interface ZoneEmpties {
   spot: Vec3;
 }
 
-/** Height of the zone floor tile's top surface, where the avatar stands. */
-const FLOOR_TOP = 0.1;
-/** How far the camera stands from the zone centre, towards the middle of the room. */
-const CAMERA_DISTANCE = 5.5;
+/** Height of the floor's top surface, where the avatar stands. */
+const FLOOR_TOP = 0;
+/**
+ * How far the camera stands from the zone centre, towards the middle of the
+ * room. Every camera ends up close to the centre, so a zone change is mostly a
+ * turn on the spot: short paths, and the view always sweeps across walls.
+ */
+const CAMERA_DISTANCE = 3.8;
 const CAMERA_HEIGHT = 2.4;
 
 function placeholderEmpties(zone: ZoneId): ZoneEmpties {
@@ -117,11 +136,15 @@ export const PLACEHOLDER_EMPTIES: Record<ZoneId, ZoneEmpties> = Object.fromEntri
   ZONE_IDS.map((zone) => [zone, placeholderEmpties(zone)]),
 ) as Record<ZoneId, ZoneEmpties>;
 
-/** NFR-9: the active zone and the two next to it. The diagonal zone is hidden. */
-export function visibleZones(active: ZoneId): ZoneId[] {
+/**
+ * NFR-9: the active zone and the two next to it; the diagonal zone is hidden.
+ * While the camera is still leaving a zone, that zone stays visible too.
+ */
+export function visibleZones(active: ZoneId, leaving: ZoneId | null = null): ZoneId[] {
   const i = ZONE_IDS.indexOf(active);
   const n = ZONE_IDS.length;
-  return [ZONE_IDS[(i + n - 1) % n], active, ZONE_IDS[(i + 1) % n]];
+  const zones = [ZONE_IDS[(i + n - 1) % n], active, ZONE_IDS[(i + 1) % n]];
+  return leaving && !zones.includes(leaving) ? [...zones, leaving] : zones;
 }
 
 /** A camera position and the point it looks at. */

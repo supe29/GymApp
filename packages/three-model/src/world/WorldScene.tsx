@@ -6,7 +6,7 @@
 // shadows (NFR-9); the real world will use baked lighting instead.
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 
 import PlaceholderWorld from './PlaceholderWorld';
@@ -56,9 +56,12 @@ function CameraRig({
   zone,
   reducedMotion,
   rim,
+  onSettled,
 }: {
   zone: ZoneId;
   reducedMotion: boolean;
+  /** Called when the camera has arrived at the zone. */
+  onSettled: () => void;
   /** Kept behind the avatar's spot as the camera moves. */
   rim: RefObject<THREE.PointLight | null>;
 }) {
@@ -74,12 +77,13 @@ function CameraRig({
       pose.current = next.to;
       transition.current = null;
       applyPose(camera, next.to, rim);
+      onSettled();
     } else {
       transition.current = next;
     }
     // In `demand` mode (paused) this draws the frames the move needs, then stops.
     invalidate();
-  }, [zone, reducedMotion, camera, scene, invalidate, rim]);
+  }, [zone, reducedMotion, camera, scene, invalidate, rim, onSettled]);
 
   useFrame((_, delta) => {
     if (!transition.current) return;
@@ -87,7 +91,8 @@ function CameraRig({
     pose.current = step.pose;
     applyPose(camera, step.pose, rim);
     transition.current = step.done ? null : step.transition;
-    if (!step.done) invalidate();
+    if (step.done) onSettled();
+    else invalidate();
   });
 
   return null;
@@ -105,15 +110,24 @@ export default function WorldScene({
   accentColor?: string;
 }) {
   const rim = useRef<THREE.PointLight>(null);
+  // The zone being left stays drawn until the camera arrives, so a move never
+  // looks at a hidden zone (even a diagonal one).
+  const [leaving, setLeaving] = useState<ZoneId | null>(null);
+  const [shownZone, setShownZone] = useState(zone);
+  if (shownZone !== zone) {
+    setShownZone(zone);
+    setLeaving(shownZone);
+  }
+  const onSettled = useCallback(() => setLeaving(null), []);
   return (
     <>
       <color attach="background" args={[backgroundColor]} />
       <fog attach="fog" args={[backgroundColor, FOG_NEAR, FOG_FAR]} />
-      <hemisphereLight args={['#c4ccd8', backgroundColor, 1.1]} />
-      <ambientLight intensity={0.25} />
-      <pointLight ref={rim} color={accentColor} intensity={14} distance={7} decay={1.6} />
-      <PlaceholderWorld visible={visibleZones(zone)} />
-      <CameraRig zone={zone} reducedMotion={reducedMotion} rim={rim} />
+      <hemisphereLight args={['#d6dde8', '#2a2d33', 2.2]} />
+      <ambientLight intensity={0.6} />
+      <pointLight ref={rim} color={accentColor} intensity={10} distance={7} decay={1.6} />
+      <PlaceholderWorld visible={visibleZones(zone, leaving)} />
+      <CameraRig zone={zone} reducedMotion={reducedMotion} rim={rim} onSettled={onSettled} />
     </>
   );
 }
