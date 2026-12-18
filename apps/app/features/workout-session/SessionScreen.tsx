@@ -31,7 +31,7 @@ import {
   type UnitPreference,
 } from 'core';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -159,7 +159,7 @@ export default function SessionScreen({
   const [hiddenDemoSlotIds, setHiddenDemoSlotIds] = useState<ReadonlySet<string>>(new Set());
   // FR-5.6: the superset partner whose set comes next, scrolled to and marked "Up next".
   const [upNextSlotId, setUpNextSlotId] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const slotOffsetsRef = useRef(new Map<string, number>());
   // FR-2.10: A1/A2 labels over the exercises still in play — a skipped
   // partner leaves the other as straight sets.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DemoFigure } from 'three-model';
 
@@ -31,8 +31,8 @@ const NEAR_VIEWPORT_MARGIN = '300px';
  * Without IntersectionObserver (native, tests) every figure stays mounted
  * and running.
  */
-function useViewportPresence(): [RefObject<View | null>, { near: boolean; visible: boolean }] {
-  const ref = useRef<View>(null);
+function useViewportPresence(): [RefObject<ComponentRef<typeof View> | null>, { near: boolean; visible: boolean }] {
+  const ref = useRef<ComponentRef<typeof View>>(null);
   const observable = Platform.OS === 'web' && typeof IntersectionObserver !== 'undefined';
   const [near, setNear] = useState(!observable);
   const [visible, setVisible] = useState(!observable);
