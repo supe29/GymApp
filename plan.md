@@ -92,6 +92,8 @@ Phase 12 ─▶ Phase 13 (Cross-Platform QA & Release Prep)
 Phases 8,10,11 ─▶ Phase 14 (Campaign — Kingdom Reborn)
 Phases 3,5,7 ─▶ Phase 15 (Training Efficiency Rules)
 Phases 4,10,14 ─▶ Phase 16 (3D Visual Upgrade)
+Phases 4,10,11,16 ─▶ Phase 18 (Avatar World)
+Phase 18 + OQ-19 ─▶ Phase 19 (Avatar World Assets)
 ```
 
 ---
@@ -654,6 +656,88 @@ Phase 4 (3D contract and adapters), Phase 10 (session summary facts, PRs), Phase
 
 ---
 
+## Phase 18 — Avatar World
+
+### Goal
+Show one persistent 3D world behind the main tabs, with an avatar that moves to each tab's zone, does that zone's activity, and changes shape with the user's logged weight, food and workouts. (FR-11.1–FR-11.5, NFR-9, DR-9, UX-14, SR-8, AC-38–AC-44.) The source plan is `Gym avatar app plan.xlsx` (sheets: Build plan, Tab behaviour, World & camera). It follows ADR-3's pattern: one shared scene, plus thin web (`@react-three/fiber`) and native (`@react-three/fiber/native` on expo-gl) adapters. The shape math is pure `core` code (AI-1). The world and avatar are code-built placeholders; loading the real `world.glb` and `avatar.glb` is Phase 19, gated by OQ-19.
+
+### Files to create/modify
+- `/packages/core/src/avatar/bodyShape.ts` (new, pure) and `bodyShape.test.ts`:
+  - constants `FAT_BASELINE` (0.5), `FAT_WEIGHT_RANGE_KG` (8), `KCAL_PER_KG` (7,700), `MUSCULAR_WINDOW_DAYS` (30) and `MUSCULAR_PER_SESSION` (0.1);
+  - `computeFat` (baseline, weight entries, daily intake and TDEE, the SR-1 floor; FR-11.4, SR-8), `computeMuscular` (completed session dates) and `computeBodyShape` (applies the FR-11.5 setting).
+- `/packages/three-model/src/world/` (new):
+  - `worldTypes.ts` (pure): zone ids, `Cam_`/`Spot_` names, clip names (`ZONE_CLIPS`, `clipForZone`), render modes and the `AvatarWorldProps` contract (including `bodyShape`);
+  - `worldLayout.ts` (pure): the placeholder room, zone props and hero objects, `Cam_`/`Spot_` positions, camera framing (`CAMERA_FOV`, `FRAMED_HEIGHT`), camera easing, far-zone culling, the avatar fade-in and the Progress turntable;
+  - `avatarClips.ts` (pure): Idle / Squat / Write / Eat as joint-angle clips, 0.4 s cross-fades, and the `Fat`/`Muscular` blend over 1.5 s with how the placeholder shows them;
+  - `PlaceholderWorld.tsx`: one room with a zone in each corner and the same named empties as `world.glb`;
+  - `PlaceholderAvatar.tsx`: a jointed capsule figure with the same clip names and shape keys as `avatar.glb`, holding a clipboard or bowl where the clip needs one;
+  - `useAvatarController.ts`: drives the clips and shape keys each frame;
+  - `WorldScene.tsx`: the shared scene for both adapters; reads `Cam_`/`Spot_` empties by name, eases the camera, hides far zones, places the avatar;
+  - `web/AvatarWorld.web.tsx` and `native/AvatarWorld.native.tsx` adapters (pixel ratio at most 2 on web, no shadows, `frameloop` from the render mode), plus the `/src/AvatarWorld.tsx` dispatcher.
+  - Deferred to Phase 19: loading `world.glb` and `avatar.glb` (GLTFLoader with the meshopt decoder) in place of the placeholders.
+- `/apps/app/features/avatar-world/` (new):
+  - `tabWorldConfig.ts` (pure): tab route → zone, which screens show the strip, the strip height (180 px, overridable per tab), the collapse thresholds, and the render mode for each state;
+  - `AvatarWorldLayer.tsx`: passed as the tab navigator's `layout`, so it mounts once; the strip above the tabs, its collapse animation, the safe-area insets handed to the navigator, and the `__DEV__` shape panel;
+  - `pauseStore.ts`: `usePauseAvatarWorld` (a screen opening its own 3D view) and `useCollapseAvatarWorldOnScroll` (a screen collapsing the strip), as tiny `useSyncExternalStore` stores;
+  - `bodyShapeData.ts`: reads weight entries, the food log, the profile (TDEE) and completed sessions through the existing api-client calls and calls `computeBodyShape`; creates and resets the baseline;
+  - `AvatarBodyShapeContext.tsx`: the computed shape for the signed-in user, recomputed on app foreground and after logging food, weight or a session;
+  - `avatarSettings.ts`: the AsyncStorage baseline and setting per user (DR-9), cleared on account deletion, and the "data changed" signal;
+  - `WeightVisualsToggle.tsx`: the setting row and the FR-11.5 confirmation;
+  - `DevShapePanel.tsx`: `__DEV__`-only Fat / Muscular sliders and a "count today's food" switch for testing.
+- `/apps/app/navigation/MainTabs.tsx`: the layer as the tab navigator's `layout`, `AvatarBodyShapeProvider` around it, `WeightVisualsToggle` in Profile's `extraSettings`, and clearing the avatar's device data on account deletion.
+- Screens: `WorkoutPlanScreen` pauses the world while an exercise demo is open; `BodyProgress` and `MuscleExplorer` pause it while focused (NFR-9); a workout Session hides it. Dashboard home, Plan, the Nutrition diary and the Progress screens collapse the strip on scroll (AC-44). The food, weight and session logging screens signal "data changed".
+- `/packages/core/src/index.ts`, `/packages/three-model/src/index.ts`: exports.
+
+### Build steps (each reviewed and committed separately)
+1. These spec and plan entries.
+2. `bodyShape.ts` and its tests.
+3. The persistent world, placeholder zones and camera easing in `MainTabs`.
+4. The avatar placeholder and the animation for each tab.
+5. The weight-change visuals setting in Profile, with the FR-11.5 confirmation ("Your avatar starts fresh from today's weight") when it is turned back on.
+
+### Tests
+- Unit (core): `bodyShape` covers no weigh-ins (profile weight baseline), gaps in the food log, a new weigh-in resetting the estimate, the SR-1 floor, clamping at both ends, Muscular decay, and the setting turned off (AC-39–AC-42).
+- Unit (three-model): `worldTypes` zone and camera targets; camera easing converges within about 1 s; morph blending converges within about 1.5 s.
+- App:
+  - tab focus → zone mapping;
+  - the layer mounts once across tab changes;
+  - hidden and paused on Campaign, Profile and the 3D screens, and when backgrounded (AC-38, AC-43);
+  - the strip collapses on scroll and opens again on focus (AC-44);
+  - the setting persists, and turning it back on resets the baseline (AC-42).
+  - Existing `MainTabs.test.tsx` still passes.
+- Manual: Expo web in Chrome, and a mid-range Android device through Expo Go for smoothness (NFR-2, NFR-9).
+
+### Acceptance criteria
+AC-38–AC-44 pass on web, iOS and Android, with placeholders. NFR-2 still holds on the reference devices. The native adapter is UNVERIFIED until it has run on a device, and is listed in `docs/deferred-production-checks.md`.
+
+### Dependencies
+- Phase 4: the 3D adapters pattern.
+- Phase 10: weight entries and completed sessions.
+- Phase 11: the main tabs.
+- Phase 16: `sceneLook` quality tiers.
+- The FR-3.1 TDEE and the SR-1 floor from Phase 6.
+
+OQ-19 (asset licensing) blocks only Phase 19: replacing the placeholders with `world.glb` and `avatar.glb`.
+
+### Follow-up (separate from Phase 18)
+- `apps/app/features/workout-session/SessionSummary.test.tsx` fails now and then under full-suite load (different tests on different runs, e.g. "a thrown AI call still falls back, and Done calls onDone") and passes alone. It is the only known load-dependent test; make its async waits deterministic in its own change.
+- `packages/three-model/assets/body-demo*.glb` on `wip/meal-plans` are about 25 MB each: compress them (meshopt or Draco, or lower texture sizes) or move them to Git LFS before that branch merges.
+- The exercise demo shows an empty box for 2–3 s while its model loads: add a spinner or skeleton placeholder.
+- Fixed in the Expo SDK 58 upgrade (merged before Phase 18): `MainTabs.test.tsx` › "turning the Campaign off hides the tab" was flaky with or without the avatar code. Its switch handler set state outside `act()`; the event now fires in an async `act`. `npm run lint` works again with the ESLint 9 flat config.
+
+## Phase 19 — Avatar World Assets (planned)
+
+### Goal
+Replace the Phase 18 placeholders with the real Blender world and avatar: `world.glb` (zones with `Cam_`/`Spot_` empties) and `avatar.glb` (Mixamo rig, clips Idle / Squat / Write / Eat, shape keys `Fat` and `Muscular`), loaded with GLTFLoader and the meshopt decoder from `three/examples`. The contract in `worldTypes.ts` and the camera code already read the empties by name, so no app changes are expected beyond loading.
+
+### Gate
+OQ-19: each asset needs a licensing record under `docs/licensing/` (Phase 0.5 rule) before it ships.
+
+### Dependencies
+- Phase 18.
+
+---
+
 ## Cross-Cutting Risks
 
 - **R-1 (3D asset dependency)**: The muscle-model mesh is a licensed or commissioned external asset; delivery delay or licensing issues directly block Phase 4 and everything downstream of it (plan browsing, exercise detail views). Mitigated by Phase 0.5's go/no-go gate, which surfaces licensing problems before Phase 4 implementation starts rather than mid-build.
@@ -665,6 +749,7 @@ Phase 4 (3D contract and adapters), Phase 10 (session summary facts, PRs), Phase
 - **R-7 (3D cross-platform behavioral parity)**: `@react-three/fiber` (web) and `expo-gl` (native) are two independent rendering pipelines behind one shared component (ADR-3). Without the explicit interaction contract and parity test suite added to Phase 4, hit-testing, camera behavior, and selection precision could silently drift between platforms — passing isolated tests on each platform while failing NFR-1/FR-4.4's equivalence requirement in practice. Phase 4's parity report is the control for this risk; if it fails, ADR-3's static-fallback contingency applies.
 - **R-8 (Browser barcode-scanning reliability)**: Browser camera/barcode APIs are materially less consistent across browsers/devices than native camera APIs, risking a degraded or broken food-logging path on web specifically (violating NFR-1's equivalent-behavior requirement and UX-7's low-friction goal). Mitigated by Phase 9's explicit native/browser split, documented limitations, and mandatory manual-entry fallback so web users are never blocked, even though their scanning experience may be less reliable than native's.
 - **R-9 (Game rewards encouraging unsafe training)**: A game that pays more for more work would push users past their plan, against SR-2/SR-4. Mitigated by SR-7 and FR-10.2: awards are capped at the day's planned work, rest days earn Focus, missed days never remove progress, and the boss is beaten in the game, not by training. Phase 14's unit tests, the database's award-once keys and AC-23 are the control.
+- **R-10 (Avatar body image)**: An avatar that changes shape with weight could pressure users toward undereating or feel judgemental. Mitigated by SR-8 (no text or scores, undereating not shown as faster progress), FR-11.5 (weight visuals can be turned off), slow, clamped blending, and `bodyShape.test.ts` covering the SR-1 floor rule.
 
 ## Assumptions Carried Into This Plan
 
@@ -696,6 +781,7 @@ Carried from `spec.md`, mapped to where they must be resolved before that phase 
 | ~~OQ-15: Game theme and story (city, hero, colony, etc.)~~ — **Resolved 2026-11-14**: Kingdom Reborn, shipped as the Campaign, see `/docs/decisions/OQ-15-16-campaign.md` | Phase 14 |
 | ~~OQ-16: Whether gamification ships in V1 or after; if approved, `intent.md` must be updated~~ — **Resolved 2026-11-14**: approved for V1 as opt-in; `intent.md` updated, see `/docs/decisions/OQ-15-16-campaign.md` | Before Phase 14 starts |
 | OQ-17: Campaign chapters 2–4 content, bosses and world map | Phase 14 follow-up (V1 shows them locked) |
+| OQ-19: Final avatar/world assets (body source, Mixamo rig and clips, Blender world) and their licensing go/no-go | Phase 19: before `world.glb`/`avatar.glb` replace the Phase 18 placeholders |
 
 None of these block starting Phase 0–1 (infrastructure work), but each must be explicitly resolved (or knowingly deferred with sign-off) before the phase listed above can be marked complete.
 
@@ -732,6 +818,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-10.1–10.10 (Campaign) | Phase 14 | OQ-15/OQ-16 resolved. |
 | FR-2.9 (efficient order and selection, RIR), FR-2.10 (supersets) | Phase 15 (`packages/core/src/planning/rules/efficiencyRules.ts`, `planGenerator.ts`, migration 0014, Plan screen) | Added after Phase 14. |
 | FR-5.6 (superset session flow); FR-5.4 rest values updated | Phase 15 (`restRules.ts` `supersetRest`, `SessionScreen.tsx`, `SetLogger.tsx`) | FR-5.4 itself is still owned by Phase 7. |
+| FR-11.1–FR-11.5 (avatar world) | Phase 18 | Added 2026-12-18 from `Gym avatar app plan.xlsx`. Shape math in `packages/core/src/avatar/bodyShape.ts`. |
 
 ### Non-Functional Requirements (NFR)
 
@@ -745,6 +832,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | NFR-6 (content maintainability) | Phase 3, Phase 9, Phase 0.5 (maintenance-owner requirement) | |
 | NFR-7 (auditability) | Phase 5, Phase 6 | |
 | NFR-8 (3D visual quality and parity) | Phase 16 | Quality tiers in `sceneLook.ts`; the `low` tier is the NFR-2 fallback before ADR-3's static image map. |
+| NFR-9 (avatar world performance) | Phase 18 | Pauses with AppState, on zone-less tabs and on 3D screens. |
 
 ### Data Requirements (DR)
 
@@ -757,6 +845,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | DR-5 (versioning) | Phase 1 (schema), Phase 5 & Phase 6 (generation-layer versioning) | Previously unowned; owned this revision. |
 | DR-6 (weekdays, missed-session choices) | Phase 1 (schema: migration 0011, RLS), Phase 12 (re-audit) | Covered by the cross-user RLS tests in `supabase/tests/adversarial.test.mjs`. |
 | DR-7 (append-only Campaign ledger) | Phase 14 (migration 0013, RLS, `packages/core/src/campaign/ledger.ts`) | |
+| DR-9 (avatar data on device only) | Phase 18 (`avatarSettings.ts`) | No new tables; cleared on account deletion (PR-4). |
 
 ### UX Requirements
 
@@ -774,6 +863,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | UX-10 (optional Campaign) | Phase 14 | |
 | UX-11 (summary 3D heat, fly-around, PR celebration) | Phase 16 | |
 | UX-12 (3D kingdom diorama) | Phase 16 | Painted banner fallback under reduced motion. |
+| UX-14 (world takes no touches; decorative; reduced motion) | Phase 18 | |
 
 ### Privacy & Security Requirements (PR)
 
@@ -797,6 +887,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | SR-5 | Phase 2 (implementation), Phase 12 (re-verify) | |
 | SR-6 | Phase 5 | |
 | SR-7 (no unsafe Campaign rewards) | Phase 14 | See R-9. |
+| SR-8 (avatar never shames; floor rule) | Phase 18 | See R-10. |
 
 ### AI Behavior Requirements (AI)
 
@@ -825,6 +916,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | AC-23–AC-27 | Phase 14 |
 | AC-28–AC-30 | Phase 15 |
 | AC-32, AC-33 | Phase 16 |
+| AC-38–AC-44 | Phase 18 |
 
 ## Previously Unowned Requirements (Now Addressed in This Revision)
 

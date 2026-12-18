@@ -11,3 +11,5 @@ export * from './prBurst';
 export * from './kingdom/kingdomLayout';
 export * from './kingdom/kingdomTypes';
 export { default as KingdomWorld } from './KingdomWorld';
+export * from './world/worldTypes';
+export { default as AvatarWorld } from './AvatarWorld';

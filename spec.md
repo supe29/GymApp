@@ -97,6 +97,18 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - FR-10.9: **Realms**. Muscle groups (OQ-2 taxonomy) map to realms: **Emberforge** — chest, shoulders, triceps; **Skyreach** — lats, middle back, traps, biceps, forearms; **Titanhold** — quadriceps, hamstrings, glutes, calves, adductors, abductors, lower back. Abdominals and neck are credited to the realm with the most weighted sets in that session. **Everbloom** is fed by Focus (rest and food days), not by muscles.
 - FR-10.10: The Campaign is off until the user opts in on its first screen; opting in, naming the hero and choosing a class happen there, outside onboarding.
 
+### 1.11 Avatar World
+An animated 3D avatar in a small low-poly world shown behind the main tabs. Each main tab has a zone of the world; switching tabs moves the camera there and the avatar does that zone's activity. The avatar's body shape follows the user's logged weight, food and workouts. It is a visual layer only: it never changes a training, nutrition or Campaign number (AI-1, NFR-8), and it needs no new database data (DR-9).
+- FR-11.1: The signed-in app must show one persistent 3D world behind the main tabs. It is created once per sign-in and never rebuilt when the user changes tab. Zones map to tabs: **Workout** (Dashboard tab, where sessions run), **Planning** (Plan), **Nutrition** (Nutrition), **Progress** (Progress). Campaign and Profile have no zone: there the world is hidden and stops rendering.
+- FR-11.2: On a tab change, the camera must ease to that zone's camera mark (`Cam_<Zone>`) over about 1 s, and the avatar must be placed at the zone's spot (`Spot_<Zone>`), fading in over about 0.2 s instead of popping in. In V1 the avatar teleports; a walk can replace it later without changing this behaviour. Every zone tab, Dashboard included, shows the world as a header strip of 180 px below the status bar and above the tab's UI; the height is set per tab in one configuration object. On Dashboard the strip shows on the home screen only, so a workout Session gets the full screen. When a tab's screen scrolls its content up, the strip collapses to the status-bar area, and it opens again when the screen is scrolled back near the top. While collapsed, the world draws no frames.
+- FR-11.3: The avatar must play one animation per zone, cross-fading between them: Workout → Squat, Planning → Write, Nutrition → Eat, Progress → Idle.
+- FR-11.4: The avatar's body shape is set by two values from 0 to 1, **Fat** and **Muscular**. They are computed deterministically from logged data (AI-1), and the avatar blends to new values over about 1.5 s.
+  - **Baseline**: when the avatar world is first shown (and again whenever weight-change visuals are turned back on, FR-11.5), Fat is 0.5 and the user's latest weight entry (FR-8.1) is stored as the baseline weight with its date. If there is no weight entry, the profile weight is used.
+  - **Weight**: Fat = 0.5 + (latest weight − baseline weight) / (2 × 8 kg), clamped to 0–1. So −8 kg gives 0 and +8 kg gives 1. The ±8 kg range is one named constant.
+  - **Between weigh-ins**: for each full day after the latest weight entry (or after the baseline date, if there has been no entry since) that has at least one food log entry, (calories eaten − TDEE) / 7,700 kg is added to that weight before it is mapped. TDEE is the FR-3.1 value. Days with no food logged, and today, are skipped. A day eaten below the SR-1 floor counts as the floor (SR-8). A new weight entry replaces the estimate.
+  - **Muscular**: each completed session in the last 30 days adds 0.1 × (1 − its age in days / 30), clamped to 0–1. So the value fades to 0 over 30 days once training stops.
+- FR-11.5: A setting in Profile must let the user turn weight-change visuals off. While they are off, Fat is held at 0.5 and only Muscular changes. Turning them back on sets a new baseline (FR-11.4) and shows a short confirmation: "Your avatar starts fresh from today's weight". The setting is on by default.
+
 ---
 
 ## 2. User Flows
@@ -153,6 +165,11 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - NFR-6 (Content maintainability): The exercise and food data must be structured so the underlying content (exercise list, muscle tagging, food entries) can be corrected or extended without a full app release.
 - NFR-7 (Auditability): Generated plans and nutrition targets must be explainable — the system must be able to show which inputs (profile fields) produced a given number, for user trust and for debugging.
 - NFR-8 (3D visual quality): Every 3D view must look the same on web and native, apart from optional image-based reflections on web. Every 3D view must support a lower quality tier with no glow, contact shadow or extra lights for devices that can't meet NFR-2. Decorative 3D effects (glow, particles, fly-arounds, idle motion) must never delay or hide data the screen shows, and must never change any training or Campaign number (AI-1, SR-7).
+- NFR-9 (Avatar world performance): The avatar world (FR-11) must not slow the app or hide its UI.
+  - It uses no real-time shadows, a pixel ratio of at most 2, and meshopt-compressed models.
+  - Only the active zone and its neighbours are drawn.
+  - It stops rendering while the app is in the background, on tabs with no zone, and while a screen with its own 3D view is open (Body progress, Plan, Muscle Explorer, the session's exercise demo), so only one 3D view renders at a time.
+  - A tab's UI never waits for the world to load. If the world fails to load, the tab shows its normal UI.
 
 ---
 
@@ -185,6 +202,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - DR-5: Editing a profile field that feeds nutrition/workout generation must version or timestamp the resulting targets/plan so historical logs remain attributable to the plan that was active when they were logged.
 - DR-6: Chosen training weekdays are part of the user's profile and are cleared when the number of training days per week changes. Missed-session choices (skip, move to a date, merge into another session) are user-owned records tied to the plan version and week they were made in, and are removed with the account (DR-4).
 - DR-7: The resource ledger (FR-10) is append-only. Each award records the source log and the plan/target version active when it was logged (DR-5), so balances can be recomputed from logs alone. Editing or deleting a log reverses its awards with a new ledger entry rather than editing the old one. The same source (session, day, PR, battle) can be awarded each resource only once, enforced by a unique key. Game data is user-scoped (DR-3, RLS) and removed with the account (DR-4).
+- DR-9: The avatar world (FR-11) adds no database tables. Its baseline (weight and date) and the weight-change visuals setting are stored on the device only, keyed by user id, and are removed when the account is deleted (PR-4). Every other input is read from the existing weight, food and session logs.
 
 ---
 
@@ -207,6 +225,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
   - dragging sideways turns the view and tapping a building opens it;
   - a building rises when its stage goes up.
   Under reduced motion, or if 3D can't start, the painted kingdom banner is shown instead. The realm cards remain the screen-reader path to every building (NFR-5).
+- UX-14: The avatar world never takes touches; every control on a tab works exactly as it does without the world. It is decorative and hidden from screen readers: everything it reflects is also shown as text elsewhere (weight trend, diary, history). Under reduced motion the camera cuts to the zone instead of easing, and the avatar plays Idle.
 
 ---
 
@@ -243,6 +262,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - SR-5: The app must present a clear, visible disclaimer that it is a fitness/wellness tool, not a medical device, and that users with pre-existing health conditions or injuries should consult a qualified professional before starting a program. This disclaimer must be shown during onboarding, not buried in terms of service.
 - SR-6: The app must never recommend an exercise requiring equipment the user has not declared as available (reiterating FR-2.2 as a safety-relevant, not just convenience, requirement — using unfamiliar/unavailable equipment improvised is a real injury risk).
 - SR-7: The Campaign (FR-10) must never reward unsafe behaviour. It must not give more for work beyond the plan, training on scheduled rest days, or eating below the SR-1 floor, and the same session is never rewarded twice. No chapter goal or battle unlock may require a maximum lift or a PR attempt. Missing days must never cost progress already earned (FR-10.3).
+- SR-8: The avatar (FR-11) must never shame or pressure the user. It shows no text, score or comparison about body shape, and it is never used to suggest eating less or training more. Undereating must not look like faster progress: for the between-weigh-ins estimate, a day eaten below the SR-1 floor counts as the floor. The user can turn weight-change visuals off at any time (FR-11.5).
 
 ---
 
@@ -323,6 +343,18 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
   - after an upgrade, the building rises when the user returns;
   - with reduced motion on, the painted banner is shown instead and every building is still reachable from the realm cards.
 
+**Avatar World (FR-11, NFR-9, UX-14, SR-8)**
+- AC-38: Given a signed-in user on Dashboard, when they switch to Plan and back, then:
+  - the world is created only once;
+  - after about 1 s the camera rests at `Cam_Planning`, and the avatar stands at `Spot_Planning` playing Write;
+  - on Campaign or Profile the world is hidden and no frames are rendered.
+- AC-39: Given a baseline weight of 80 kg, when the latest weight entry is 84 kg, then Fat is 0.75. At 88 kg or more it is 1, and at 72 kg or less it is 0.
+- AC-40: Given a baseline and latest entry of 80 kg and a TDEE of 2,500 kcal, when the next two full days have 3,270 kcal logged each and the day after has nothing logged, then Fat is 0.5 + (1,540 / 7,700) / 16 = 0.5125. A new 80 kg entry returns Fat to 0.5. A logged day below the SR-1 floor counts as the floor.
+- AC-41: Given one completed session today, Muscular is 0.1. With no newer session, it is 0.05 after 15 days and 0 after 30 days.
+- AC-42: Given weight-change visuals are turned off, then Fat stays 0.5 whatever is logged, and Muscular still changes. When they are turned back on, the confirmation "Your avatar starts fresh from today's weight" is shown, the baseline is reset to the current weight and Fat is 0.5.
+- AC-43: Given the app goes to the background, or Body progress is opened, then the world renders no frames until the app is active again or the user leaves that screen.
+- AC-44: Given a tab screen whose content scrolls well past the strip (Dashboard home, Plan, the Nutrition diary, the Progress screens), when the user scrolls down more than about 48 px, then the strip collapses to the status-bar area and the world draws no frames; when they scroll back to within about 8 px of the top, it opens again. When the user comes back to that screen (from a workout Session, another screen in the stack, or another tab), the strip is open whatever the screen's scroll position was.
+
 ---
 
 ## 10. Assumptions
@@ -335,6 +367,7 @@ An optional, solo fantasy game layer called **Campaign**, themed as *Kingdom Reb
 - A-6: PR calculation uses estimated one-rep-max or straightforward heaviest-weight-for-reps logic; exact formula choice is an open question.
 - A-7: Custom user-created foods are private per-user in V1 (not shared into a global database).
 - A-8: The female body (FR-4.5) is a female-proportioned version of the same Z-Anatomy anatomy (thinner upper-body muscles, narrower waist, wider hips), not a separate female anatomical dataset, because no free female muscle atlas of comparable quality was found. Replacing it with a true female model later needs only a new asset that keeps the same region mesh names. See `/docs/licensing/female-anatomical-mesh-license.md`.
+- A-9: The avatar's weight estimate between weigh-ins (FR-11.4) uses 7,700 kcal ≈ 1 kg of body mass and the FR-3.1 TDEE as calories out, because workouts are not measured for energy. Both are rough, so a weight entry always overrides the estimate. The avatar's shape is a motivational visual, not a body-composition measurement. Its baseline is per device, so a second device starts its own baseline.
 
 ## 11. Unresolved Concerns / Open Questions
 
@@ -361,3 +394,5 @@ Surfaced by the gamification proposal (FR-10):
 - ~~OQ-16: Whether gamification ships in V1 or after it. `intent.md` does not list it and asks for scope discipline on the core loop, so if approved, `intent.md` must be updated to include it.~~ **Resolved 2026-11-14**: approved for V1 as an opt-in layer; `intent.md` In Scope updated. See `/docs/decisions/OQ-15-16-campaign.md`.
 - OQ-17: Content for Campaign chapters 2–4 (Secrets of the Forest, Wrath of the Fire Titan, The Sky Citadel), their bosses, and the world map beyond Chapter 1. Deferred; V1 shows them as locked.
 
+Surfaced by the avatar world (FR-11):
+- OQ-19: Final avatar and world assets: the base body source (MPFB/MakeHuman or Ready Player Me), the Mixamo rig and clips, and the Blender-made world. Each needs a Phase 0.5-style licensing go/no-go before it replaces the code-built placeholders. This does not block building FR-11 against the placeholders.

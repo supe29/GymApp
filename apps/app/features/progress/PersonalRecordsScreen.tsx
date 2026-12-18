@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import EmptyState from '../../components/EmptyState';
 import { colors } from '../../theme/theme';
+import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
 
 export interface PersonalRecordsScreenProps {
   client: GymSupabaseClient;
@@ -14,6 +15,7 @@ export interface PersonalRecordsScreenProps {
 
 /** FR-8.2/FR-8.3/UX-8: the user's current personal records, one row per (exercise, rep count) bucket — derived automatically, never manually entered. */
 export default function PersonalRecordsScreen({ client, userId, onStartWorkout }: PersonalRecordsScreenProps) {
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [records, setRecords] = useState<PersonalRecordWithExerciseName[]>([]);
@@ -49,7 +51,7 @@ export default function PersonalRecordsScreen({ client, userId, onStartWorkout }
   );
 
   return (
-    <ScrollView style={styles.container} testID="personal-records-screen">
+    <ScrollView style={styles.container} testID="personal-records-screen" {...collapseWorldOnScroll}>
       <Text style={styles.title}>Personal records</Text>
 
       {error ? (

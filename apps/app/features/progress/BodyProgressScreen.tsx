@@ -18,6 +18,7 @@ import {
   type WeekDaySummary,
 } from './bodyProgressData';
 import { colors } from '../../theme/theme';
+import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
 
 export interface BodyProgressScreenProps {
   client: GymSupabaseClient;
@@ -74,6 +75,7 @@ type Loaded = { mode: 'day'; data: DayCoverageData } | { mode: 'week'; data: Wee
  * plus a strip of each day's percent that opens that day.
  */
 export default function BodyProgressScreen({ client, userId, now = () => new Date(), refreshToken = 0 }: BodyProgressScreenProps) {
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   const body = useBodyVariant();
   const today = localDateString(now());
   const todayWeekStart = weekStartOf(today);
@@ -168,7 +170,7 @@ export default function BodyProgressScreen({ client, userId, now = () => new Dat
   const remaining = targeted.filter((m) => m.remainingSets > 0);
 
   return (
-    <ScrollView style={styles.container} testID="body-progress-screen">
+    <ScrollView style={styles.container} testID="body-progress-screen" {...collapseWorldOnScroll}>
       <View style={styles.modeRow} accessibilityRole="tablist">
         {(['day', 'week'] as const).map((m) => (
           <Pressable
