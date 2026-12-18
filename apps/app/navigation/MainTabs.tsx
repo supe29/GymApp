@@ -6,7 +6,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import TabIcon, { type TabIconName } from '../components/TabIcon';
-import { AvatarBodyShapeProvider, renderAvatarWorldLayout } from '../features/avatar-world';
+import {
+  AvatarBodyShapeProvider,
+  clearAvatarSettings,
+  renderAvatarWorldLayout,
+  WeightVisualsToggle,
+} from '../features/avatar-world';
 import { colors } from '../theme/theme';
 import CampaignNavigator from '../features/campaign/CampaignNavigator';
 import CampaignToggle from '../features/campaign/CampaignToggle';
@@ -337,8 +342,13 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
                 client={client}
                 userId={userId}
                 extraSettings={
-                  <CampaignToggle client={client} userId={userId} onChange={(enabled) => setCampaignHidden(!enabled)} />
+                  <>
+                    <CampaignToggle client={client} userId={userId} onChange={(enabled) => setCampaignHidden(!enabled)} />
+                    <WeightVisualsToggle client={client} userId={userId} />
+                  </>
                 }
+                // DR-9 / PR-4: the avatar's device-local baseline and setting go with the account.
+                onAccountDeleted={() => void clearAvatarSettings(userId).catch(() => undefined)}
               />
             )}
           </Tabs.Screen>
