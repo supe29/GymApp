@@ -1,5 +1,5 @@
 import { NavigationContainer } from '@react-navigation/native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as apiClient from 'api-client';
 
 import MainTabs from './MainTabs';
@@ -163,7 +163,9 @@ describe('MainTabs (UX-3/FR-8.3)', () => {
     expect(mockedApiClient.getCurrentPlan.mock.calls.length).toBe(dashboardLoads);
 
     fireEvent.press(getByText('Dashboard'));
-    await waitFor(() => expect(mockedApiClient.getCurrentPlan.mock.calls.length).toBe(dashboardLoads + 1));
+    await waitFor(() =>
+      expect(mockedApiClient.getCurrentPlan.mock.calls.length).toBe(dashboardLoads + 1),
+    );
   });
 });
 
@@ -186,24 +188,33 @@ describe('MainTabs: Campaign (FR-10/UX-10/AC-25)', () => {
 
   test('turning the Campaign off hides the tab; the rest of the app is unchanged', async () => {
     mockedApiClient.getCampaignState.mockResolvedValue({ data: campaignState, error: null });
-    mockedApiClient.setCampaignEnabled.mockResolvedValue({ data: { ...campaignState, enabled: false }, error: null });
-    const { getByText, getByTestId, queryByText } = renderMainTabs();
+    mockedApiClient.setCampaignEnabled.mockResolvedValue({
+      data: { ...campaignState, enabled: false },
+      error: null,
+    });
+    const { getByText, getByTestId, findByTestId, queryByText } = renderMainTabs();
     await waitFor(() => expect(getByTestId('dashboard-screen')).toBeTruthy());
     expect(getByText('Campaign')).toBeTruthy();
 
     fireEvent.press(getByText('Profile'));
-    await waitFor(() => expect(getByTestId('campaign-toggle-switch')).toBeTruthy(), { timeout: 5000 });
-    fireEvent(getByTestId('campaign-toggle-switch'), 'valueChange', false);
+    const toggle = await findByTestId('campaign-toggle-switch');
+    // The switch's handler awaits the API, then sets state and hides the tab.
+    // Firing it inside an async act lets those follow-up updates commit; fired
+    // bare, they landed outside act and the tab stayed (the old flake).
+    await act(async () => {
+      fireEvent(toggle, 'valueChange', false);
+    });
 
-    // Hiding a bottom tab settles on a navigator timer, which can take well
-    // over waitFor's 1 s default on a slow CI runner.
-    await waitFor(() => expect(queryByText('Campaign')).toBeNull(), { timeout: 5000 });
+    await waitFor(() => expect(queryByText('Campaign')).toBeNull());
     expect(mockedApiClient.setCampaignEnabled).toHaveBeenCalledWith(fakeClient, 'user-1', false);
     expect(getByText('Dashboard')).toBeTruthy();
   }, 15000);
 
   test('a user who turned it off earlier has no Campaign tab', async () => {
-    mockedApiClient.getCampaignState.mockResolvedValue({ data: { ...campaignState, enabled: false }, error: null });
+    mockedApiClient.getCampaignState.mockResolvedValue({
+      data: { ...campaignState, enabled: false },
+      error: null,
+    });
     const { getByTestId, queryByText } = renderMainTabs();
     await waitFor(() => expect(getByTestId('dashboard-screen')).toBeTruthy());
     await waitFor(() => expect(queryByText('Campaign')).toBeNull());
