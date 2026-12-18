@@ -127,14 +127,28 @@ export interface ZoneEmpties {
 
 /** Height of the floor's top surface, where the avatar stands. */
 const FLOOR_TOP = 0;
+/** Where the avatar stands above the floor per zone: on the podium in Progress. */
+const SPOT_HEIGHT: Record<ZoneId, number> = {
+  workout: 0,
+  planning: 0,
+  nutrition: 0,
+  progress: 0.3,
+};
+/** The avatar turns this far off facing the camera, for a three-quarter view. */
+export const AVATAR_TURN = 0.35;
+
+/**
+ * The avatar's facing at a placeholder spot (the `Spot_` empty's turn about y):
+ * towards the zone's camera, a little off-axis.
+ */
+export function placeholderSpotYaw(zone: ZoneId): number {
+  return zoneRotationY(zone) + AVATAR_TURN;
+}
 /**
  * How far from the look point the camera stands so the strip shows
  * FRAMED_HEIGHT there, at CAMERA_FOV.
  */
-export function framingDistance(
-  framedHeight = FRAMED_HEIGHT,
-  fovDegrees = CAMERA_FOV,
-): number {
+export function framingDistance(framedHeight = FRAMED_HEIGHT, fovDegrees = CAMERA_FOV): number {
   return framedHeight / (2 * Math.tan((fovDegrees * Math.PI) / 360));
 }
 
@@ -150,13 +164,14 @@ function placeholderEmpties(zone: ZoneId): ZoneEmpties {
   const [cx, , cz] = ZONE_CENTERS[zone];
   const length = Math.hypot(cx, cz);
   const toRoomCentre: Vec3 = [-cx / length, 0, -cz / length];
+  const spotY = FLOOR_TOP + SPOT_HEIGHT[zone];
   return {
     cam: [
       cx + toRoomCentre[0] * CAMERA_DISTANCE,
-      CAMERA_HEIGHT,
+      spotY + CAMERA_HEIGHT,
       cz + toRoomCentre[2] * CAMERA_DISTANCE,
     ],
-    spot: [cx, FLOOR_TOP, cz],
+    spot: [cx, spotY, cz],
   };
 }
 

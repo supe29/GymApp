@@ -3,7 +3,14 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, type AppStateStatus } from 'react-native';
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  type AppStateStatus,
+} from 'react-native';
 
 import { renderAvatarWorldLayout, useCollapseAvatarWorldOnScroll, usePauseAvatarWorld } from '.';
 import { worldStripHeight } from './tabWorldConfig';

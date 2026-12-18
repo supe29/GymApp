@@ -18,6 +18,7 @@ export default function AvatarWorld({
   reducedMotion = false,
   backgroundColor,
   accentColor,
+  bodyShape,
   testID,
 }: AvatarWorldProps) {
   return (
@@ -32,6 +33,7 @@ export default function AvatarWorld({
           reducedMotion={reducedMotion}
           backgroundColor={backgroundColor}
           accentColor={accentColor}
+          bodyShape={bodyShape}
         />
       </Canvas>
     </View>

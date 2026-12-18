@@ -158,7 +158,10 @@ describe('collapse on scroll', () => {
   });
 
   it('never collapses a screen that would stop scrolling once the strip is gone', () => {
-    const short = { contentHeight: 600 + COLLAPSE_SCROLL_Y + WORLD_HEADER_HEIGHT, viewportHeight: 600 };
+    const short = {
+      contentHeight: 600 + COLLAPSE_SCROLL_Y + WORLD_HEADER_HEIGHT,
+      viewportHeight: 600,
+    };
     expect(nextCollapsed(false, { ...short, y: COLLAPSE_SCROLL_Y + 10 })).toBe(false);
   });
 

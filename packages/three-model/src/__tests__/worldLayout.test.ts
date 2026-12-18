@@ -1,4 +1,5 @@
 import {
+  AVATAR_TURN,
   CAMERA_EASE_SECONDS,
   CAMERA_FOV,
   cameraPoseFromEmpties,
@@ -8,6 +9,7 @@ import {
   LOOK_HEIGHT,
   MAX_FRAME_DELTA_SECONDS,
   PLACEHOLDER_EMPTIES,
+  placeholderSpotYaw,
   RIM_LIGHT_ABOVE,
   RIM_LIGHT_BEHIND,
   rimLightPosition,
@@ -134,12 +136,25 @@ describe('framing (polish 1)', () => {
     }
   });
 
+  it('turns the avatar to face its camera, a little off-axis (three-quarter view)', () => {
+    for (const zone of ZONE_IDS) {
+      const yaw = placeholderSpotYaw(zone);
+      const { cam, spot } = PLACEHOLDER_EMPTIES[zone];
+      const toCam = Math.atan2(cam[0] - spot[0], cam[2] - spot[2]);
+      // The figure faces local +z: after a turn of `yaw`, world (sin yaw, cos yaw).
+      const off = Math.atan2(Math.sin(yaw - toCam), Math.cos(yaw - toCam));
+      expect(Math.abs(off)).toBeCloseTo(AVATAR_TURN);
+    }
+  });
+
   it('marks a hero object in every zone', () => {
     for (const zone of ZONE_IDS) expect(ZONE_PROPS[zone].some((p) => p.hero)).toBe(true);
   });
 
   it('frames FRAMED_HEIGHT at the look point', () => {
-    expect(2 * framingDistance() * Math.tan((CAMERA_FOV * Math.PI) / 360)).toBeCloseTo(FRAMED_HEIGHT);
+    expect(2 * framingDistance() * Math.tan((CAMERA_FOV * Math.PI) / 360)).toBeCloseTo(
+      FRAMED_HEIGHT,
+    );
   });
 });
 

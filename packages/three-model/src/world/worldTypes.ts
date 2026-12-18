@@ -23,6 +23,23 @@ export function spotEmptyName(zone: ZoneId): string {
   return `Spot_${ZONE_NAMES[zone]}`;
 }
 
+/** The avatar's clips, named as in `avatar.glb` (Tab behaviour sheet). */
+export const AVATAR_CLIPS = ['Idle', 'Squat', 'Write', 'Eat'] as const;
+export type AvatarClip = (typeof AVATAR_CLIPS)[number];
+
+/** FR-11.1: what the avatar does in each zone. Reduced motion plays Idle everywhere (UX-14). */
+export const ZONE_CLIPS: Record<ZoneId, AvatarClip> = {
+  workout: 'Squat',
+  planning: 'Write',
+  nutrition: 'Eat',
+  progress: 'Idle',
+};
+
+/** The clip for a zone, honouring reduced motion. */
+export function clipForZone(zone: ZoneId, reducedMotion: boolean): AvatarClip {
+  return reducedMotion ? 'Idle' : ZONE_CLIPS[zone];
+}
+
 /**
  * How the world renders right now (NFR-9):
  * - `live`: renders every frame;
@@ -42,8 +59,10 @@ export interface AvatarWorldProps {
   /** The zone to show. Kept at the last zone while the world is hidden. */
   zone: ZoneId;
   renderMode: WorldRenderMode;
-  /** UX-14: cut the camera to the zone instead of easing. */
+  /** UX-14: cut the camera to the zone instead of easing, and play Idle. */
   reducedMotion?: boolean;
+  /** FR-11.4: the avatar's `Fat` and `Muscular` shape keys, 0..1. Default Fat 0.5, Muscular 0. */
+  bodyShape?: { Fat: number; Muscular: number };
   /** The app's screen background: the scene's clear and fog colour. */
   backgroundColor?: string;
   /** The app's accent: the colour of the one rim light. */

@@ -11,6 +11,7 @@ import {
   DEFAULT_WORLD_THEME,
   HERO_EDGE_OPACITY,
   PLACEHOLDER_EMPTIES,
+  placeholderSpotYaw,
   ROOM_FLOOR_COLOR,
   ROOM_SIZE,
   WALL_COLOR,
@@ -114,7 +115,11 @@ export default function PlaceholderWorld({
       {ZONE_IDS.map((zone) => (
         <group key={`empties-${zone}`}>
           <object3D name={camEmptyName(zone)} position={PLACEHOLDER_EMPTIES[zone].cam} />
-          <object3D name={spotEmptyName(zone)} position={PLACEHOLDER_EMPTIES[zone].spot} />
+          <object3D
+            name={spotEmptyName(zone)}
+            position={PLACEHOLDER_EMPTIES[zone].spot}
+            rotation={[0, placeholderSpotYaw(zone), 0]}
+          />
         </group>
       ))}
     </group>
