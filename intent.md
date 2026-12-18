@@ -26,6 +26,7 @@ People who want to train and manage their diet toward a specific goal (fat loss,
 - Automatic, rule-based progressive overload suggestions based on logged workout performance.
 - Food logging against nutrition targets, including barcode scanning for packaged foods.
 - Progress tracking: weight trend over time, automatically-derived strength PRs, and a per-day body view. The body view shows on the 3D model how much of each muscle's planned work for that day has been done, and what is left.
+- Avatar world (visual layer): an animated 3D avatar in a small world behind the main tabs. Each tab has its own zone and activity, and the avatar's body shape slowly follows the user's logged weight, food and workouts. It never changes any number in the app, and weight-change visuals can be turned off.
 - Account creation and sign-in (email/password and social login).
 - Available on both web and mobile.
 - Campaign (optional, opt-in): a solo fantasy game layer, *Kingdom Reborn*, where planned workouts and planned rest earn capped rewards that restore a kingdom, level a hero, unlock companions and open a turn-based boss fight. It rewards following the plan, never training beyond it, and turning it off leaves the rest of the app unchanged.
