@@ -343,6 +343,16 @@ describe('includeToday (development testing only)', () => {
     ).toBeCloseTo(80.1);
   });
 
+  it('counts today even when the baseline or a weigh-in is today', () => {
+    const freshToday = fatInput({
+      baseline: { weightKg: 80, date: day(10) },
+      dailyIntake: todayIntake,
+      includeToday: true,
+    });
+    expect(estimateAvatarWeightKg(freshToday)).toBeCloseTo(80.1);
+    expect(estimateAvatarWeightKg({ ...freshToday, includeToday: false })).toBe(80);
+  });
+
   it('still never counts a day after today', () => {
     expect(
       estimateAvatarWeightKg(

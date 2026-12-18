@@ -118,8 +118,10 @@ export async function loadBodyShape(
   // The last day counted: yesterday (today isn't a full day yet), or today in the dev test mode.
   const lastDay = includeToday ? today : addDays(today, -1);
   let dailyIntake: DailyIntake[] = [];
-  if (settings.weightVisualsEnabled && from < lastDay) {
-    const foodRes = await getFoodLogEntriesInRange(client, userId, addDays(from, 1), lastDay);
+  // The dev test mode also reads today when today is the anchor day itself.
+  const firstDay = includeToday && from === today ? today : addDays(from, 1);
+  if (settings.weightVisualsEnabled && firstDay <= lastDay) {
+    const foodRes = await getFoodLogEntriesInRange(client, userId, firstDay, lastDay);
     dailyIntake = dailyIntakeFrom(foodRes.data ?? []);
   }
 

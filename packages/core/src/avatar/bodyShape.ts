@@ -47,8 +47,9 @@ export interface FatInput {
   calorieFloorKcal: number;
   today: string;
   /**
-   * Development testing only: also count today's food so far. Production never
-   * sets it — today isn't a full day yet (FR-11.4).
+   * Development testing only: also count today's food so far, even on the
+   * day of a weigh-in or a fresh baseline. Production never sets it — today
+   * isn't a full day yet (FR-11.4).
    */
   includeToday?: boolean;
 }
@@ -126,7 +127,10 @@ export function estimateAvatarWeightKg(input: FatInput): number {
   for (const day of input.dailyIntake) {
     const d = dayNumber(day.date);
     const afterWindow = input.includeToday ? d > todayDay : d >= todayDay;
-    if (d <= anchorDay || afterWindow || counted.has(d)) continue;
+    // The dev test mode counts today even when today is the anchor (a weigh-in
+    // or a fresh baseline today), so a change always shows straight away.
+    const beforeWindow = d <= anchorDay && !(input.includeToday && d === todayDay);
+    if (beforeWindow || afterWindow || counted.has(d)) continue;
     counted.add(d);
     balanceKcal += Math.max(day.caloriesIn, input.calorieFloorKcal) - input.tdeeKcal;
   }
