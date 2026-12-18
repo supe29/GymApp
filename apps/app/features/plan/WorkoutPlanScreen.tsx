@@ -36,6 +36,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import ExerciseDemoPanel, { DemoModelCredit } from '../../components/ExerciseDemoPanel';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { usePauseAvatarWorld } from '../avatar-world/pauseStore';
 import { useExerciseMuscles } from '../exercise-demo/useExerciseMuscles';
 import DayFocusEditor from './DayFocusEditor';
 import MissedSessionCard from './MissedSessionCard';
@@ -123,6 +124,8 @@ export default function WorkoutPlanScreen({
   const [expandedExerciseIds, setExpandedExerciseIds] = useState<Set<string>>(new Set());
   // Keyed by prescribed-exercise row id: the same exercise can appear in several sessions.
   const [openDemoRowId, setOpenDemoRowId] = useState<string | null>(null);
+  // NFR-9: only one 3D view renders at a time — pause the avatar world while a demo is open.
+  usePauseAvatarWorld(openDemoRowId !== null);
   const exerciseMuscles = useExerciseMuscles(client);
 
   const [profileDays, setProfileDays] = useState<{

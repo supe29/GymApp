@@ -1,0 +1,174 @@
+// Phase 18: the placeholder world's layout and the camera move between zones
+// (World & camera sheet, rows 5–6). Pure, so both renderers draw the same world
+// and the easing is unit-tested. When `world.glb` arrives, the camera reads the
+// same `Cam_`/`Spot_` empties from it instead of from PLACEHOLDER_EMPTIES.
+
+import { ZONE_IDS, type ZoneId } from './worldTypes';
+
+export type Vec3 = [number, number, number];
+
+/** FR-11.2: a zone change eases the camera over about 1 s. */
+export const CAMERA_EASE_SECONDS = 1;
+/** A frame longer than this (after a pause or the app waking) counts as this long. */
+export const MAX_FRAME_DELTA_SECONDS = 0.1;
+/** The camera looks at this height above the avatar's spot (about chest height). */
+export const LOOK_HEIGHT = 1;
+/** Side of one zone's floor tile, in metres. */
+export const ZONE_SIZE = 7;
+
+/**
+ * Zones are the four corners of one room, in ring order, so each zone is
+ * next to two others and diagonal to one (the one hidden, NFR-9).
+ */
+export const ZONE_CENTERS: Record<ZoneId, Vec3> = {
+  workout: [-5, 0, -5],
+  planning: [5, 0, -5],
+  nutrition: [5, 0, 5],
+  progress: [-5, 0, 5],
+};
+
+/** Muted floor colours, one per zone, readable behind the app's dark UI. */
+export const ZONE_COLORS: Record<ZoneId, string> = {
+  workout: '#3f6b2a',
+  planning: '#2d5682',
+  nutrition: '#93582a',
+  progress: '#5e3a8c',
+};
+
+export const ROOM_FLOOR_COLOR = '#1f232b';
+
+/** A simple block standing in for furniture until `world.glb` exists. */
+export interface PlaceholderProp {
+  size: Vec3;
+  /** Offset from the zone centre. */
+  offset: Vec3;
+  color: string;
+}
+
+/** Recognisable silhouettes: a squat rack, a desk, a kitchen counter, a podium. */
+export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
+  workout: [
+    { size: [0.15, 2.2, 0.15], offset: [-1.1, 1.1, -1.6], color: '#9aa3ad' },
+    { size: [0.15, 2.2, 0.15], offset: [1.1, 1.1, -1.6], color: '#9aa3ad' },
+    { size: [2.6, 0.08, 0.08], offset: [0, 1.5, -1.6], color: '#d0d6dc' },
+    { size: [0.1, 0.5, 0.5], offset: [-1.25, 1.5, -1.6], color: '#2a2d33' },
+    { size: [0.1, 0.5, 0.5], offset: [1.25, 1.5, -1.6], color: '#2a2d33' },
+  ],
+  planning: [
+    { size: [1.8, 0.08, 0.9], offset: [0, 0.78, -1.2], color: '#b08a5a' },
+    { size: [0.08, 0.78, 0.8], offset: [-0.8, 0.39, -1.2], color: '#8a6a43' },
+    { size: [0.08, 0.78, 0.8], offset: [0.8, 0.39, -1.2], color: '#8a6a43' },
+    { size: [0.45, 0.04, 0.32], offset: [0.2, 0.84, -1.1], color: '#f2efe6' },
+  ],
+  nutrition: [
+    { size: [2.4, 0.95, 0.7], offset: [0, 0.475, -1.5], color: '#d9d4c7' },
+    { size: [2.4, 0.06, 0.74], offset: [0, 0.98, -1.5], color: '#6f7780' },
+    { size: [0.35, 0.12, 0.35], offset: [-0.5, 1.07, -1.45], color: '#e2b04a' },
+    { size: [0.3, 0.25, 0.3], offset: [0.6, 1.13, -1.45], color: '#cf5a3f' },
+  ],
+  progress: [
+    { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#c9a94a' },
+    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#a9c4d6' },
+  ],
+};
+
+/** The empties a world must contain: camera mark and avatar spot per zone, in world space. */
+export interface ZoneEmpties {
+  cam: Vec3;
+  spot: Vec3;
+}
+
+/** Height of the zone floor tile's top surface, where the avatar stands. */
+const FLOOR_TOP = 0.1;
+/** How far the camera stands from the zone centre, towards the middle of the room. */
+const CAMERA_DISTANCE = 5.5;
+const CAMERA_HEIGHT = 2.4;
+
+function placeholderEmpties(zone: ZoneId): ZoneEmpties {
+  const [cx, , cz] = ZONE_CENTERS[zone];
+  const length = Math.hypot(cx, cz);
+  const toRoomCentre: Vec3 = [-cx / length, 0, -cz / length];
+  return {
+    cam: [
+      cx + toRoomCentre[0] * CAMERA_DISTANCE,
+      CAMERA_HEIGHT,
+      cz + toRoomCentre[2] * CAMERA_DISTANCE,
+    ],
+    spot: [cx, FLOOR_TOP, cz],
+  };
+}
+
+/** The placeholder world's `Cam_`/`Spot_` positions (World & camera sheet, row 5). */
+export const PLACEHOLDER_EMPTIES: Record<ZoneId, ZoneEmpties> = Object.fromEntries(
+  ZONE_IDS.map((zone) => [zone, placeholderEmpties(zone)]),
+) as Record<ZoneId, ZoneEmpties>;
+
+/** NFR-9: the active zone and the two next to it. The diagonal zone is hidden. */
+export function visibleZones(active: ZoneId): ZoneId[] {
+  const i = ZONE_IDS.indexOf(active);
+  const n = ZONE_IDS.length;
+  return [ZONE_IDS[(i + n - 1) % n], active, ZONE_IDS[(i + 1) % n]];
+}
+
+/** A camera position and the point it looks at. */
+export interface CameraPose {
+  position: Vec3;
+  target: Vec3;
+}
+
+/** The pose for a zone, from its empties: at `Cam_`, looking at `Spot_` + LOOK_HEIGHT. */
+export function cameraPoseFromEmpties(empties: ZoneEmpties): CameraPose {
+  const [sx, sy, sz] = empties.spot;
+  return { position: [...empties.cam], target: [sx, sy + LOOK_HEIGHT, sz] };
+}
+
+export function easeInOutCubic(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+export function lerpPose(from: CameraPose, to: CameraPose, t: number): CameraPose {
+  return {
+    position: lerp3(from.position, to.position, t),
+    target: lerp3(from.target, to.target, t),
+  };
+}
+
+/** An in-progress camera move. `progress` runs from 0 to 1. */
+export interface CameraTransition {
+  from: CameraPose;
+  to: CameraPose;
+  progress: number;
+}
+
+/**
+ * Starts a move to `to`. With no current pose (the first frame), or under
+ * reduced motion (UX-14), the camera cuts: the move is already finished.
+ */
+export function startCameraTransition(
+  current: CameraPose | null,
+  to: CameraPose,
+  reducedMotion: boolean,
+): CameraTransition {
+  if (!current || reducedMotion) return { from: to, to, progress: 1 };
+  return { from: current, to, progress: 0 };
+}
+
+/** Advances a move by one frame; returns the next transition and the pose to show. */
+export function stepCameraTransition(
+  transition: CameraTransition,
+  deltaSeconds: number,
+): { transition: CameraTransition; pose: CameraPose; done: boolean } {
+  const delta = Math.min(Math.max(deltaSeconds, 0), MAX_FRAME_DELTA_SECONDS);
+  const progress = Math.min(1, transition.progress + delta / CAMERA_EASE_SECONDS);
+  const next = { ...transition, progress };
+  return {
+    transition: next,
+    pose: lerpPose(transition.from, transition.to, easeInOutCubic(progress)),
+    done: progress >= 1,
+  };
+}

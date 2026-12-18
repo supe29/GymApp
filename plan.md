@@ -713,6 +713,9 @@ AC-38–AC-43 pass on web, iOS and Android, with placeholders. NFR-2 still holds
 
 OQ-19 (asset licensing) blocks only replacing the placeholders with `world.glb` and `avatar.glb`.
 
+### Follow-up (separate from Phase 18)
+- `npm run lint` fails before linting anything: ESLint 9 needs a flat `eslint.config.js` and ignores the repo's `.eslintrc.cjs`. Migrate the config (or pin ESLint 8) in its own change, then lint the Phase 18 files. Until then, prettier and `tsc` are the checks run on Phase 18 code.
+
 ---
 
 ## Cross-Cutting Risks

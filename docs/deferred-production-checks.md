@@ -130,6 +130,18 @@ readiness review — see plan.md Phase 12/13.
       a real iOS and Android device, check NFR-2 load time with the `high`
       tier, and fall back to `quality="low"` where it isn't met (NFR-8).
 
+- [ ] **Avatar world on device (Phase 18, FR-11, NFR-9)**: the native adapter
+      (`packages/three-model/src/world/native/AvatarWorld.native.tsx`) and the
+      tab layering have only been type-checked and unit-tested here. On a real
+      iOS and Android device, check the following:
+      - Dashboard shows the world behind the cards.
+      - Plan, Nutrition and Progress show it as a strip above the screen,
+        with no status-bar gap above the stack header.
+      - Touches and scrolling are unchanged.
+      - The camera eases between zones in about 1 s.
+      - No frames are drawn on Campaign/Profile, in the background, or
+        while Body progress or a demo is open.
+
 ## How to use this list
 
 - Do not check an item off without actually performing the verification it

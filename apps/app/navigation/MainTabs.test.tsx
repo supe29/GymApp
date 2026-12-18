@@ -10,7 +10,7 @@ import MainTabs from './MainTabs';
 // test suite does, since none of these tests actually navigate into it.
 jest.mock('three-model', () => {
   const react = jest.requireActual('react');
-  return { BodyModel: react.forwardRef(() => null) };
+  return { BodyModel: react.forwardRef(() => null), AvatarWorld: () => null };
 });
 
 jest.mock('api-client', () => ({
