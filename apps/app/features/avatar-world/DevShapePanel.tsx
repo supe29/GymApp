@@ -125,15 +125,29 @@ export default function DevShapePanel({
 
   return (
     <View style={styles.root} pointerEvents="box-none">
-      <Pressable
-        testID="dev-shape-toggle"
-        onPress={() => setOpen((v) => !v)}
-        style={[styles.chip, overridden && styles.chipActive]}
-        accessibilityRole="button"
-        accessibilityLabel="Developer avatar shape sliders"
-      >
-        <Text style={[styles.chipText, overridden && styles.chipTextActive]}>DEV shape</Text>
-      </Pressable>
+      {/* The reset sits beside the chip: below the sliders it fell past the strip's 180 px. */}
+      <View style={styles.chipRow}>
+        {overridden ? (
+          <Pressable
+            testID="dev-shape-reset"
+            onPress={() => setOverride({ Fat: null, Muscular: null })}
+            style={styles.chip}
+            accessibilityRole="button"
+            accessibilityLabel="Use the computed shape again"
+          >
+            <Text style={styles.chipText}>Reset</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          testID="dev-shape-toggle"
+          onPress={() => setOpen((v) => !v)}
+          style={[styles.chip, overridden && styles.chipActive]}
+          accessibilityRole="button"
+          accessibilityLabel="Developer avatar shape sliders"
+        >
+          <Text style={[styles.chipText, overridden && styles.chipTextActive]}>DEV shape</Text>
+        </Pressable>
+      </View>
       {open ? (
         <View style={styles.panel}>
           <Slider
@@ -157,13 +171,6 @@ export default function DevShapePanel({
               trackColor={{ true: colors.accent, false: colors.border }}
             />
           </View>
-          <Pressable
-            testID="dev-shape-reset"
-            onPress={() => setOverride({ Fat: null, Muscular: null })}
-            accessibilityRole="button"
-          >
-            <Text style={styles.reset}>Use computed values</Text>
-          </Pressable>
         </View>
       ) : null}
     </View>
@@ -172,10 +179,11 @@ export default function DevShapePanel({
 
 const styles = StyleSheet.create({
   root: { alignItems: 'flex-end' },
+  chipRow: { flexDirection: 'row', gap: 6 },
   // Clearly visible over the dark world: it is a dev tool, not part of the design.
   chip: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: 8,
     backgroundColor: 'rgba(20,23,28,0.92)',
     borderWidth: 1,
@@ -185,17 +193,18 @@ const styles = StyleSheet.create({
   chipText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
   chipTextActive: { color: colors.accentInk },
   panel: {
-    marginTop: 6,
+    // Fits in the 180 px strip under the chip.
+    marginTop: 4,
     width: 200,
-    padding: 10,
-    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 5,
     borderRadius: 10,
     backgroundColor: colors.bgRaised,
   },
-  sliderRow: { gap: 4 },
+  sliderRow: { gap: 2 },
   label: { color: colors.text, fontSize: 11, fontWeight: '600' },
-  track: { height: 22, borderRadius: 6, backgroundColor: colors.bg, overflow: 'hidden' },
+  track: { height: 16, borderRadius: 6, backgroundColor: colors.bg, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.accent, opacity: 0.6 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  reset: { color: colors.muted, fontSize: 11, textDecorationLine: 'underline' },
 });
