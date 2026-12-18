@@ -22,9 +22,23 @@ beforeEach(async () => {
 });
 
 describe('WeightVisualsToggle (FR-11.5, AC-42)', () => {
-  it('is on by default', async () => {
+  it('renders at once, on by default, and enables the switch once the setting has loaded', async () => {
     render(<WeightVisualsToggle client={{} as never} userId="u1" />);
-    expect((await screen.findByTestId('weight-visuals-switch')).props.value).toBe(true);
+    // No await: the row is there on the first render, before AsyncStorage answers.
+    const toggle = screen.getByTestId('weight-visuals-switch');
+    expect(toggle.props.value).toBe(true);
+    expect(toggle.props.disabled).toBe(true);
+    await waitFor(() =>
+      expect(screen.getByTestId('weight-visuals-switch').props.disabled).toBe(false),
+    );
+  });
+
+  it('shows a stored "off" once it has loaded', async () => {
+    await AsyncStorage.setItem('avatar-world:u1:weight-visuals', 'off');
+    render(<WeightVisualsToggle client={{} as never} userId="u1" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('weight-visuals-switch').props.value).toBe(false),
+    );
   });
 
   it('turns off without a message, and back on with a fresh baseline and the confirmation', async () => {
@@ -32,7 +46,10 @@ describe('WeightVisualsToggle (FR-11.5, AC-42)', () => {
     const changed = jest.fn();
     const off = subscribeAvatarDataChanged(changed);
     render(<WeightVisualsToggle client={{} as never} userId="u1" />);
-    const toggle = await screen.findByTestId('weight-visuals-switch');
+    await waitFor(() =>
+      expect(screen.getByTestId('weight-visuals-switch').props.disabled).toBe(false),
+    );
+    const toggle = screen.getByTestId('weight-visuals-switch');
 
     await act(async () => fireEvent(toggle, 'valueChange', false));
     expect((await loadAvatarSettings('u1')).weightVisualsEnabled).toBe(false);

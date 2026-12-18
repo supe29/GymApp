@@ -24,7 +24,10 @@ export default function WeightVisualsToggle({
   client: GymSupabaseClient;
   userId: string;
 }) {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Renders at once with the default (on) and fills in the stored value when
+  // AsyncStorage answers; the switch only waits, disabled, until then.
+  const [enabled, setEnabled] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,15 +38,14 @@ export default function WeightVisualsToggle({
       .then((s) => {
         if (!cancelled) setEnabled(s.weightVisualsEnabled);
       })
-      .catch(() => {
-        if (!cancelled) setEnabled(true);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
       });
     return () => {
       cancelled = true;
     };
   }, [userId]);
-
-  if (enabled === null) return null;
 
   async function handleChange(next: boolean) {
     setError(null);
@@ -76,7 +78,7 @@ export default function WeightVisualsToggle({
         <Switch
           testID="weight-visuals-switch"
           value={enabled}
-          disabled={saving}
+          disabled={saving || !loaded}
           onValueChange={(value) => void handleChange(value)}
           accessibilityLabel="Avatar weight changes on or off"
           trackColor={{ true: colors.accent, false: colors.border }}

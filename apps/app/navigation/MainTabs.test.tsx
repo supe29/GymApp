@@ -8,6 +8,13 @@ import MainTabs from './MainTabs';
 // needs a real WebGL/native GL context for BodyModel that doesn't exist in
 // this Jest environment — mocked the same way MuscleExplorerScreen's own
 // test suite does, since none of these tests actually navigate into it.
+// The avatar world isn't under test here: its body-shape data load is stubbed
+// (the 3D world itself is stubbed in the three-model mock below).
+jest.mock('../features/avatar-world/bodyShapeData', () => ({
+  loadBodyShape: jest.fn(() => Promise.resolve(null)),
+  resetAvatarBaseline: jest.fn(() => Promise.resolve()),
+}));
+
 jest.mock('three-model', () => {
   const react = jest.requireActual('react');
   return { BodyModel: react.forwardRef(() => null), AvatarWorld: () => null };
