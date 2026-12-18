@@ -107,13 +107,18 @@ function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; child
     <View style={styles.root}>
       <Animated.View
         testID="avatar-world-layer"
-        pointerEvents="none"
+        // Only the __DEV__ chip inside takes touches; the world itself never does (UX-14).
+        pointerEvents={__DEV__ ? 'box-none' : 'none'}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         aria-hidden
         style={[styles.strip, stripStyle]}
       >
-        <View testID="avatar-world-view" style={{ marginTop: insets.top, height: canvasHeight }}>
+        <View
+          testID="avatar-world-view"
+          pointerEvents="none"
+          style={{ marginTop: insets.top, height: canvasHeight }}
+        >
           <ThreeErrorBoundary label="AvatarWorld" fallback={() => null}>
             <AvatarWorld
               zone={world.zone}
@@ -139,12 +144,21 @@ function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; child
           colors={[STRIP_FADE_TOP, colors.bg]}
           style={styles.fade}
         />
+        {/*
+          Development builds only. Drawn inside the strip, after the canvas and
+          the fades, so it sits on top of the world wherever the strip shows.
+          As an absolute sibling of the strip it did not show on a device.
+        */}
+        {__DEV__ && world.viewHeight > 0 ? (
+          <View
+            style={[styles.devPanel, { top: insets.top + 6 }]}
+            pointerEvents="box-none"
+            collapsable={false}
+          >
+            <DevShapePanel computed={computedShape} />
+          </View>
+        ) : null}
       </Animated.View>
-      {__DEV__ && world.shown && world.viewHeight > 0 ? (
-        <View style={[styles.devPanel, { top: insets.top + 6 }]} pointerEvents="box-none">
-          <DevShapePanel computed={computedShape} />
-        </View>
-      ) : null}
       <SafeAreaInsetsContext.Provider value={world.shown ? belowStripInsets : insets}>
         <View style={styles.tabs}>{children}</View>
       </SafeAreaInsetsContext.Provider>
@@ -200,7 +214,7 @@ const styles = StyleSheet.create({
   strip: { overflow: 'hidden', backgroundColor: colors.bg },
   tabs: { flex: 1 },
   // Sized to its content, so its touches land inside it (Android ignores touches outside a parent).
-  devPanel: { position: 'absolute', right: 8, zIndex: 10 },
+  devPanel: { position: 'absolute', right: 8, zIndex: 10, elevation: 10 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STRIP_FADE_HEIGHT },
   topFade: { position: 'absolute', left: 0, right: 0, top: 0, height: TOP_FADE_HEIGHT },
 });

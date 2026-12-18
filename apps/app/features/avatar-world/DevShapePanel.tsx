@@ -122,17 +122,18 @@ export default function DevShapePanel({
 
 const styles = StyleSheet.create({
   root: { alignItems: 'flex-end' },
+  // Clearly visible over the dark world: it is a dev tool, not part of the design.
   chip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: colors.bgRaised,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.faint,
+    backgroundColor: 'rgba(20,23,28,0.92)',
+    borderWidth: 1,
+    borderColor: colors.accent,
   },
-  chipActive: { borderColor: colors.accent },
-  chipText: { color: colors.muted, fontSize: 10, fontWeight: '700' },
-  chipTextActive: { color: colors.accent },
+  chipActive: { backgroundColor: colors.accent },
+  chipText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  chipTextActive: { color: colors.accentInk },
   panel: {
     marginTop: 6,
     width: 200,

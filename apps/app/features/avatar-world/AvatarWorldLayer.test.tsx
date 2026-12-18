@@ -149,7 +149,11 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     render(<TestTabs />);
     await screen.findByText('start session');
     const layer = screen.getByTestId('avatar-world-layer', { includeHiddenElements: true });
-    expect(layer.props.pointerEvents).toBe('none');
+    // In __DEV__ (tests) the strip lets its dev chip take touches; the world view never does.
+    expect(layer.props.pointerEvents).toBe(__DEV__ ? 'box-none' : 'none');
+    expect(
+      screen.getByTestId('avatar-world-view', { includeHiddenElements: true }).props.pointerEvents,
+    ).toBe('none');
     expect(layer.props.accessibilityElementsHidden).toBe(true);
     expect(layer.props.importantForAccessibility).toBe('no-hide-descendants');
     // The tab UI on top still gets its presses.
@@ -226,12 +230,12 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     render(<TestTabs />);
     await screen.findByText('start session');
     expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0 });
-    fireEvent.press(screen.getByTestId('dev-shape-toggle'));
-    const track = screen.getByTestId('dev-shape-muscular');
+    fireEvent.press(screen.getByTestId('dev-shape-toggle', { includeHiddenElements: true }));
+    const track = screen.getByTestId('dev-shape-muscular', { includeHiddenElements: true });
     fireEvent(track, 'layout', { nativeEvent: { layout: { width: 200 } } });
     fireEvent(track, 'responderGrant', { nativeEvent: { locationX: 150 } });
     expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0.75 });
-    fireEvent.press(screen.getByTestId('dev-shape-reset'));
+    fireEvent.press(screen.getByTestId('dev-shape-reset', { includeHiddenElements: true }));
     expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0 });
   });
 
