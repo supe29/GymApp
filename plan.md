@@ -678,7 +678,7 @@ Show one persistent 3D world behind the main tabs, with an avatar that moves to 
   - `AvatarWorldLayer.tsx`: mounted once in `MainTabs`, behind the navigator, with `pointerEvents="none"`; pauses on AppState background;
   - `useBodyShapeInputs.ts`: reads weight entries, the food log, the profile (TDEE) and completed sessions through the existing api-client calls;
   - `avatarSettings.ts`: the AsyncStorage baseline and setting (DR-9);
-  - `WeightVisualsToggle.tsx`: the setting row.
+  - `WeightVisualsToggle.tsx`: the setting row, and the re-enable confirmation (FR-11.5).
 - `/apps/app/navigation/MainTabs.tsx`: mount the layer; `screenListeners` → zone store; transparent scene backgrounds on the full-screen tabs and a header spacer on the header tabs; `WeightVisualsToggle` added to Profile's `extraSettings`.
 - Screens that mount their own Canvas (`BodyProgressScreen`, `WorkoutPlanScreen`, `MuscleExplorerScreen`, `ExerciseDemoPanel`) pause the world while focused (NFR-9), through a one-line hook.
 - `/packages/core/src/index.ts`, `/packages/three-model/src/index.ts`: exports.
@@ -688,7 +688,7 @@ Show one persistent 3D world behind the main tabs, with an avatar that moves to 
 2. `bodyShape.ts` and its tests.
 3. The persistent world, placeholder zones and camera easing in `MainTabs`.
 4. The avatar placeholder and the animation for each tab.
-5. The weight-change visuals setting in Profile.
+5. The weight-change visuals setting in Profile, with the FR-11.5 confirmation ("Your avatar starts fresh from today's weight") when it is turned back on.
 
 ### Tests
 - Unit (core): `bodyShape` covers no weigh-ins (profile weight baseline), gaps in the food log, a new weigh-in resetting the estimate, the SR-1 floor, clamping at both ends, Muscular decay, and the setting turned off (AC-39–AC-42).

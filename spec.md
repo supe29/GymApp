@@ -107,7 +107,7 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
   - **Weight**: Fat = 0.5 + (latest weight − baseline weight) / (2 × 8 kg), clamped to 0–1. So −8 kg gives 0 and +8 kg gives 1. The ±8 kg range is one named constant.
   - **Between weigh-ins**: for each full day after the latest weight entry (or after the baseline date, if there has been no entry since) that has at least one food log entry, (calories eaten − TDEE) / 7,700 kg is added to that weight before it is mapped. TDEE is the FR-3.1 value. Days with no food logged, and today, are skipped. A day eaten below the SR-1 floor counts as the floor (SR-8). A new weight entry replaces the estimate.
   - **Muscular**: each completed session in the last 30 days adds 0.1 × (1 − its age in days / 30), clamped to 0–1. So the value fades to 0 over 30 days once training stops.
-- FR-11.5: A setting in Profile must let the user turn weight-change visuals off. While they are off, Fat is held at 0.5 and only Muscular changes. Turning them back on sets a new baseline (FR-11.4). The setting is on by default.
+- FR-11.5: A setting in Profile must let the user turn weight-change visuals off. While they are off, Fat is held at 0.5 and only Muscular changes. Turning them back on sets a new baseline (FR-11.4) and shows a short confirmation: "Your avatar starts fresh from today's weight". The setting is on by default.
 
 ---
 
@@ -351,7 +351,7 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
 - AC-39: Given a baseline weight of 80 kg, when the latest weight entry is 84 kg, then Fat is 0.75. At 88 kg or more it is 1, and at 72 kg or less it is 0.
 - AC-40: Given a baseline and latest entry of 80 kg and a TDEE of 2,500 kcal, when the next two full days have 3,270 kcal logged each and the day after has nothing logged, then Fat is 0.5 + (1,540 / 7,700) / 16 = 0.5125. A new 80 kg entry returns Fat to 0.5. A logged day below the SR-1 floor counts as the floor.
 - AC-41: Given one completed session today, Muscular is 0.1. With no newer session, it is 0.05 after 15 days and 0 after 30 days.
-- AC-42: Given weight-change visuals are turned off, then Fat stays 0.5 whatever is logged, and Muscular still changes. When they are turned back on, the baseline is reset to the current weight and Fat is 0.5.
+- AC-42: Given weight-change visuals are turned off, then Fat stays 0.5 whatever is logged, and Muscular still changes. When they are turned back on, the confirmation "Your avatar starts fresh from today's weight" is shown, the baseline is reset to the current weight and Fat is 0.5.
 - AC-43: Given the app goes to the background, or Body progress is opened, then the world renders no frames until the app is active again or the user leaves that screen.
 
 ---
