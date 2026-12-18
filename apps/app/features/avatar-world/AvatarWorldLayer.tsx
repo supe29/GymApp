@@ -10,6 +10,7 @@ import {
   type ParamListBase,
   type RouteProp,
 } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,9 +88,20 @@ export function AvatarWorldLayer({
             zone={world.zone}
             renderMode={world.render}
             reducedMotion={reduced}
+            backgroundColor={colors.bg}
+            accentColor={colors.accent}
             testID="avatar-world"
           />
         </ThreeErrorBoundary>
+        {mode === 'header' ? (
+          // The strip's lower edge fades into the screen background: no hard edge.
+          <LinearGradient
+            testID="avatar-world-fade"
+            pointerEvents="none"
+            colors={[STRIP_FADE_TOP, colors.bg]}
+            style={styles.fade}
+          />
+        ) : null}
       </View>
       {children}
     </View>
@@ -145,9 +157,14 @@ export function renderAvatarScreenLayout({
   return <AvatarScreenLayout tab={route.name}>{children}</AvatarScreenLayout>;
 }
 
+/** The screen background at zero opacity, so the fade doesn't pass through grey. */
+const STRIP_FADE_TOP = `${colors.bg}00`;
+const STRIP_FADE_HEIGHT = 64;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   world: { position: 'absolute', top: 0, left: 0, right: 0 },
   fill: { bottom: 0 },
   hidden: { opacity: 0 },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STRIP_FADE_HEIGHT },
 });

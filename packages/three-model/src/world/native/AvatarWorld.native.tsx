@@ -9,22 +9,30 @@ import { Canvas } from '@react-three/fiber/native';
 import { View } from 'react-native';
 
 import WorldScene from '../WorldScene';
+import { FOG_FAR } from '../worldLayout';
 import { frameloopFor, type AvatarWorldProps } from '../worldTypes';
 
 export default function AvatarWorld({
   zone,
   renderMode,
   reducedMotion = false,
+  backgroundColor,
+  accentColor,
   testID,
 }: AvatarWorldProps) {
   return (
     <View testID={testID} style={{ flex: 1 }} pointerEvents="none">
       <Canvas
-        camera={{ fov: 45, near: 0.1, far: 80 }}
+        camera={{ fov: 45, near: 0.1, far: FOG_FAR + 5 }}
         shadows={false}
         frameloop={frameloopFor(renderMode)}
       >
-        <WorldScene zone={zone} reducedMotion={reducedMotion} />
+        <WorldScene
+          zone={zone}
+          reducedMotion={reducedMotion}
+          backgroundColor={backgroundColor}
+          accentColor={accentColor}
+        />
       </Canvas>
     </View>
   );

@@ -27,15 +27,29 @@ export const ZONE_CENTERS: Record<ZoneId, Vec3> = {
   progress: [-5, 0, 5],
 };
 
-/** Muted floor colours, one per zone, readable behind the app's dark UI. */
+/** The world's colours. The app passes its own background and accent (theme.ts). */
+export interface WorldTheme {
+  /** Scene clear colour and fog colour: the app's screen background, so the world fades into the UI. */
+  background: string;
+  /** The single accent light's colour (the app's lime). */
+  accent: string;
+}
+
+export const DEFAULT_WORLD_THEME: WorldTheme = { background: '#0b0d10', accent: '#c6ff3d' };
+
+/** Fog starts a little past the active zone's spot and swallows everything beyond the room. */
+export const FOG_NEAR = 7;
+export const FOG_FAR = 19;
+
+/** Dark, near-neutral floor tones per zone: rubber mat, dark oak, slate tile, charcoal. */
 export const ZONE_COLORS: Record<ZoneId, string> = {
-  workout: '#3f6b2a',
-  planning: '#2d5682',
-  nutrition: '#93582a',
-  progress: '#5e3a8c',
+  workout: '#1b1d21',
+  planning: '#231f1b',
+  nutrition: '#1f2326',
+  progress: '#1e1d23',
 };
 
-export const ROOM_FLOOR_COLOR = '#1f232b';
+export const ROOM_FLOOR_COLOR = '#15171a';
 
 /** A simple block standing in for furniture until `world.glb` exists. */
 export interface PlaceholderProp {
@@ -48,27 +62,27 @@ export interface PlaceholderProp {
 /** Recognisable silhouettes: a squat rack, a desk, a kitchen counter, a podium. */
 export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
   workout: [
-    { size: [0.15, 2.2, 0.15], offset: [-1.1, 1.1, -1.6], color: '#9aa3ad' },
-    { size: [0.15, 2.2, 0.15], offset: [1.1, 1.1, -1.6], color: '#9aa3ad' },
-    { size: [2.6, 0.08, 0.08], offset: [0, 1.5, -1.6], color: '#d0d6dc' },
-    { size: [0.1, 0.5, 0.5], offset: [-1.25, 1.5, -1.6], color: '#2a2d33' },
-    { size: [0.1, 0.5, 0.5], offset: [1.25, 1.5, -1.6], color: '#2a2d33' },
+    { size: [0.15, 2.2, 0.15], offset: [-1.1, 1.1, -1.6], color: '#5d636b' },
+    { size: [0.15, 2.2, 0.15], offset: [1.1, 1.1, -1.6], color: '#5d636b' },
+    { size: [2.6, 0.08, 0.08], offset: [0, 1.5, -1.6], color: '#80868d' },
+    { size: [0.1, 0.5, 0.5], offset: [-1.25, 1.5, -1.6], color: '#24272c' },
+    { size: [0.1, 0.5, 0.5], offset: [1.25, 1.5, -1.6], color: '#24272c' },
   ],
   planning: [
-    { size: [1.8, 0.08, 0.9], offset: [0, 0.78, -1.2], color: '#b08a5a' },
-    { size: [0.08, 0.78, 0.8], offset: [-0.8, 0.39, -1.2], color: '#8a6a43' },
-    { size: [0.08, 0.78, 0.8], offset: [0.8, 0.39, -1.2], color: '#8a6a43' },
-    { size: [0.45, 0.04, 0.32], offset: [0.2, 0.84, -1.1], color: '#f2efe6' },
+    { size: [1.8, 0.08, 0.9], offset: [0, 0.78, -1.2], color: '#4a3c2e' },
+    { size: [0.08, 0.78, 0.8], offset: [-0.8, 0.39, -1.2], color: '#3a2f25' },
+    { size: [0.08, 0.78, 0.8], offset: [0.8, 0.39, -1.2], color: '#3a2f25' },
+    { size: [0.45, 0.04, 0.32], offset: [0.2, 0.84, -1.1], color: '#9a968d' },
   ],
   nutrition: [
-    { size: [2.4, 0.95, 0.7], offset: [0, 0.475, -1.5], color: '#d9d4c7' },
-    { size: [2.4, 0.06, 0.74], offset: [0, 0.98, -1.5], color: '#6f7780' },
-    { size: [0.35, 0.12, 0.35], offset: [-0.5, 1.07, -1.45], color: '#e2b04a' },
-    { size: [0.3, 0.25, 0.3], offset: [0.6, 1.13, -1.45], color: '#cf5a3f' },
+    { size: [2.4, 0.95, 0.7], offset: [0, 0.475, -1.5], color: '#3b3d40' },
+    { size: [2.4, 0.06, 0.74], offset: [0, 0.98, -1.5], color: '#55595e' },
+    { size: [0.35, 0.12, 0.35], offset: [-0.5, 1.07, -1.45], color: '#7d7158' },
+    { size: [0.3, 0.25, 0.3], offset: [0.6, 1.13, -1.45], color: '#6e4f47' },
   ],
   progress: [
-    { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#c9a94a' },
-    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#a9c4d6' },
+    { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#3a3a3f' },
+    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#56616b' },
   ],
 };
 
@@ -171,4 +185,20 @@ export function stepCameraTransition(
     pose: lerpPose(transition.from, transition.to, easeInOutCubic(progress)),
     done: progress >= 1,
   };
+}
+
+/** How far behind the looked-at point (away from the camera) and above it the rim light sits. */
+export const RIM_LIGHT_BEHIND = 2.2;
+export const RIM_LIGHT_ABOVE = 1.4;
+
+/** The accent rim light's position for a camera pose: behind and above what the camera looks at. */
+export function rimLightPosition(pose: CameraPose): Vec3 {
+  const [px, , pz] = pose.position;
+  const [tx, ty, tz] = pose.target;
+  const length = Math.hypot(tx - px, tz - pz) || 1;
+  return [
+    tx + ((tx - px) / length) * RIM_LIGHT_BEHIND,
+    ty + RIM_LIGHT_ABOVE,
+    tz + ((tz - pz) / length) * RIM_LIGHT_BEHIND,
+  ];
 }

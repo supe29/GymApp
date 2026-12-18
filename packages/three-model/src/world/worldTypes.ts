@@ -44,5 +44,9 @@ export interface AvatarWorldProps {
   renderMode: WorldRenderMode;
   /** UX-14: cut the camera to the zone instead of easing. */
   reducedMotion?: boolean;
+  /** The app's screen background: the scene's clear and fog colour. */
+  backgroundColor?: string;
+  /** The app's accent: the colour of the one rim light. */
+  accentColor?: string;
   testID?: string;
 }

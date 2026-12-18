@@ -5,10 +5,14 @@ import {
   LOOK_HEIGHT,
   MAX_FRAME_DELTA_SECONDS,
   PLACEHOLDER_EMPTIES,
+  RIM_LIGHT_ABOVE,
+  RIM_LIGHT_BEHIND,
+  rimLightPosition,
   startCameraTransition,
   stepCameraTransition,
   visibleZones,
   ZONE_CENTERS,
+  ZONE_COLORS,
   ZONE_PROPS,
   type CameraPose,
   type CameraTransition,
@@ -135,5 +139,23 @@ describe('camera easing (FR-11.2, UX-14)', () => {
     const step = stepCameraTransition(startCameraTransition(A, B, false), 5);
     expect(step.transition.progress).toBeCloseTo(MAX_FRAME_DELTA_SECONDS / CAMERA_EASE_SECONDS, 10);
     expect(step.done).toBe(false);
+  });
+});
+
+describe('theme (fix 1)', () => {
+  it('keeps zone floors dark and near-neutral', () => {
+    for (const zone of ZONE_IDS) {
+      const hex = ZONE_COLORS[zone].slice(1);
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      expect(Math.max(r, g, b)).toBeLessThan(0x40);
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(0x10);
+    }
+  });
+
+  it('puts the rim light behind and above what the camera looks at', () => {
+    const [x, y, z] = rimLightPosition({ position: [0, 2, 0], target: [0, 1, -5] });
+    expect(x).toBeCloseTo(0);
+    expect(y).toBeCloseTo(1 + RIM_LIGHT_ABOVE);
+    expect(z).toBeCloseTo(-5 - RIM_LIGHT_BEHIND);
   });
 });

@@ -125,6 +125,14 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     expect(await screen.findByText('session screen')).toBeTruthy();
   });
 
+  it('fades the header strip into the screen background, but not the full-screen world', async () => {
+    render(<TestTabs />);
+    await screen.findByText('start session');
+    expect(screen.queryByTestId('avatar-world-fade', { includeHiddenElements: true })).toBeNull();
+    pressTab('Plan');
+    expect(screen.getByTestId('avatar-world-fade', { includeHiddenElements: true })).toBeTruthy();
+  });
+
   it('hides and stops rendering behind an opaque Dashboard screen', async () => {
     render(<TestTabs />);
     fireEvent.press(await screen.findByText('start session'));
