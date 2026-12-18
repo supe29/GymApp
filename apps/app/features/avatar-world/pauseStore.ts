@@ -88,7 +88,17 @@ export function useCollapseAvatarWorldOnScroll(): {
 } {
   const [collapsed, setCollapsed] = useState(false);
   const collapsedRef = useRef(false);
-  collapseStore.useRequest(useScreenFocused() && collapsed);
+  const focused = useScreenFocused();
+  // Coming back to this screen (e.g. from a workout Session) always starts with
+  // the strip open: the scroll position may have been reset without a scroll
+  // event, and a stale "collapsed" would pin the content under a missing strip.
+  // If the screen is still scrolled down, its next scroll event collapses again.
+  useEffect(() => {
+    if (!focused) return;
+    collapsedRef.current = false;
+    setCollapsed(false);
+  }, [focused]);
+  collapseStore.useRequest(focused && collapsed);
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     const next = nextCollapsed(collapsedRef.current, {

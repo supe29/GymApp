@@ -1,7 +1,7 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 import {
   AppState,
@@ -43,17 +43,39 @@ function lastProps() {
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+function DashboardHome({ onStart }: { onStart: () => void }) {
+  return (
+    <ScrollView testID="dashboard-scroll" {...useCollapseAvatarWorldOnScroll()}>
+      <Pressable onPress={onStart}>
+        <Text>start session</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+function scrollTo(testID: string, y: number) {
+  fireEvent.scroll(screen.getByTestId(testID), {
+    nativeEvent: {
+      contentOffset: { x: 0, y },
+      contentSize: { width: 400, height: 3000 },
+      layoutMeasurement: { width: 400, height: 600 },
+    },
+  });
+}
+
 function DashboardStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="DashboardHome">
+        {({ navigation }) => <DashboardHome onStart={() => navigation.navigate('Session')} />}
+      </Stack.Screen>
+      <Stack.Screen name="Session">
         {({ navigation }) => (
-          <Pressable onPress={() => navigation.navigate('Session')}>
-            <Text>start session</Text>
+          <Pressable onPress={() => navigation.goBack()}>
+            <Text>session screen</Text>
           </Pressable>
         )}
       </Stack.Screen>
-      <Stack.Screen name="Session">{() => <Text>session screen</Text>}</Stack.Screen>
     </Stack.Navigator>
   );
 }
@@ -219,7 +241,10 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     // Another tab is not collapsed by Nutrition's scroll.
     pressTab('Plan');
     expect(stripHeight()).toBe(worldStripHeight(0));
+    // Coming back to Nutrition starts with the strip open; scrolling collapses it again.
     pressTab('Nutrition');
+    expect(stripHeight()).toBe(worldStripHeight(0));
+    act(() => scrollDiaryTo(400));
     expect(stripHeight()).toBe(0);
     act(() => scrollDiaryTo(0));
     expect(stripHeight()).toBe(worldStripHeight(0));
@@ -237,6 +262,18 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0.75 });
     fireEvent.press(screen.getByTestId('dev-shape-reset', { includeHiddenElements: true }));
     expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0 });
+  });
+
+  it('opens the strip again when Dashboard home regains focus after a Session', async () => {
+    render(<TestTabs />);
+    await screen.findByText('start session');
+    act(() => scrollTo('dashboard-scroll', 400));
+    expect(stripHeight()).toBe(0);
+    fireEvent.press(screen.getByText('start session'));
+    fireEvent.press(await screen.findByText('session screen'));
+    await screen.findByText('start session');
+    await waitFor(() => expect(stripHeight()).toBe(worldStripHeight(0)));
+    expect(lastProps()).toMatchObject({ zone: 'workout', renderMode: 'live' });
   });
 
   it('stops rendering while the app is in the background', async () => {
