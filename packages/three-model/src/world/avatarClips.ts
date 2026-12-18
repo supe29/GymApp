@@ -236,24 +236,31 @@ export function stepMorphs(
 }
 
 /**
- * How the placeholder shows the shape keys, as scale factors: Fat widens and
- * deepens the torso (most at the belly) and thickens the limbs a little;
- * Muscular broadens the shoulders and thickens the arms and thighs.
+ * How the placeholder shows the shape keys, as scale factors (1 = the default
+ * shape). Fat widens and deepens the torso and adds a belly (a wider waist);
+ * below the default it slims the torso. Muscular spreads and thickens the
+ * shoulders and thickens the arms and thighs.
  */
 export function morphScales(m: BodyMorphs): {
   torsoWidth: number;
   torsoDepth: number;
+  /** 0 = no belly; 1 = the full belly at Fat 1. */
+  belly: number;
   shoulders: number;
+  /** Thickness of the shoulder yoke across the top of the torso. */
+  yoke: number;
   arms: number;
   legs: number;
 } {
   const fat = m.Fat - DEFAULT_MORPHS.Fat; // -0.5 … 0.5
-  const muscle = m.Muscular;
+  const muscle = m.Muscular - DEFAULT_MORPHS.Muscular; // 0 … 1
   return {
-    torsoWidth: 1 + 0.45 * fat + 0.1 * muscle,
-    torsoDepth: 1 + 0.7 * fat + 0.05 * muscle,
-    shoulders: 1 + 0.25 * muscle,
-    arms: 1 + 0.25 * fat + 0.45 * muscle,
-    legs: 1 + 0.25 * fat + 0.3 * muscle,
+    torsoWidth: 1 + 0.6 * fat + 0.12 * muscle,
+    torsoDepth: 1 + 0.9 * fat + 0.1 * muscle,
+    belly: Math.max(0, 2 * fat),
+    shoulders: 1 + 0.6 * muscle,
+    yoke: 1 + 0.9 * muscle,
+    arms: 1 + 0.35 * fat + 0.8 * muscle,
+    legs: 1 + 0.35 * fat + 0.5 * muscle,
   };
 }

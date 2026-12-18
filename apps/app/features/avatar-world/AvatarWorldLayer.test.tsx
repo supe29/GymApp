@@ -17,7 +17,12 @@ import { worldStripHeight } from './tabWorldConfig';
 
 // The real world needs WebGL; this stand-in records how it is mounted and driven.
 const mockMounts = { count: 0 };
-const mockProps: { zone?: string; renderMode?: string; reducedMotion?: boolean }[] = [];
+const mockProps: {
+  zone?: string;
+  renderMode?: string;
+  reducedMotion?: boolean;
+  bodyShape?: { Fat: number; Muscular: number };
+}[] = [];
 jest.mock('three-model', () => {
   const react = jest.requireActual('react');
   return {
@@ -215,6 +220,19 @@ describe('AvatarWorldLayer (FR-11.1, NFR-9, UX-14)', () => {
     act(() => scrollDiaryTo(0));
     expect(stripHeight()).toBe(worldStripHeight(0));
     expect(lastProps()).toMatchObject({ zone: 'nutrition', renderMode: 'live' });
+  });
+
+  it('shows the default shape, and the __DEV__ sliders override it', async () => {
+    render(<TestTabs />);
+    await screen.findByText('start session');
+    expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0 });
+    fireEvent.press(screen.getByTestId('dev-shape-toggle'));
+    const track = screen.getByTestId('dev-shape-muscular');
+    fireEvent(track, 'layout', { nativeEvent: { layout: { width: 200 } } });
+    fireEvent(track, 'responderGrant', { nativeEvent: { locationX: 150 } });
+    expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0.75 });
+    fireEvent.press(screen.getByTestId('dev-shape-reset'));
+    expect(lastProps().bodyShape).toEqual({ Fat: 0.5, Muscular: 0 });
   });
 
   it('stops rendering while the app is in the background', async () => {

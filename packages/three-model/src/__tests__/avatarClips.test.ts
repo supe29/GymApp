@@ -138,16 +138,26 @@ describe('shape keys (FR-11.4)', () => {
     expect(m).toEqual(target);
   });
 
-  it('shows the default shape at scale 1, and a heavier, stronger body as wider', () => {
+  it('shows the default shape at scale 1, with no belly', () => {
     expect(morphScales(DEFAULT_MORPHS)).toEqual({
       torsoWidth: 1,
       torsoDepth: 1,
+      belly: 0,
       shoulders: 1,
+      yoke: 1,
       arms: 1,
       legs: 1,
     });
-    expect(morphScales({ Fat: 1, Muscular: 0 }).torsoDepth).toBeGreaterThan(1);
-    expect(morphScales({ Fat: 0, Muscular: 0 }).torsoDepth).toBeLessThan(1);
-    expect(morphScales({ Fat: 0.5, Muscular: 1 }).shoulders).toBeGreaterThan(1);
+  });
+
+  it('visibly changes the silhouette: a wider waist with Fat, broader shoulders with Muscular', () => {
+    const heavy = morphScales({ Fat: 1, Muscular: 0 });
+    expect(heavy.torsoWidth).toBeGreaterThanOrEqual(1.3);
+    expect(heavy.belly).toBe(1);
+    const lean = morphScales({ Fat: 0, Muscular: 0 });
+    expect(lean.torsoWidth).toBeLessThanOrEqual(0.7);
+    const strong = morphScales({ Fat: 0.5, Muscular: 1 });
+    expect(strong.shoulders).toBeGreaterThanOrEqual(1.5);
+    expect(strong.arms).toBeGreaterThanOrEqual(1.8);
   });
 });

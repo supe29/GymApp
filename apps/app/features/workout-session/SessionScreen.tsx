@@ -52,6 +52,7 @@ import SessionIcon, { type SessionIconName } from './SessionIcon';
 import SessionSummary from './SessionSummary';
 import { sessionColors as c, sessionStyles as s } from './sessionTheme';
 import SubstituteSheet from './SubstituteSheet';
+import { notifyAvatarDataChanged } from '../avatar-world/avatarSettings';
 
 export interface SessionScreenProps {
   client?: GymSupabaseClient;
@@ -446,6 +447,7 @@ export default function SessionScreen({
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
 
     // FR-6.1: evaluate each prescribed, non-skipped, non-added exercise
     // against its confirmed (synced) logs, and persist a suggestion for

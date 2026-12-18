@@ -37,6 +37,7 @@ import SessionButton from './SessionButton';
 import SessionIcon from './SessionIcon';
 import SessionSummary from './SessionSummary';
 import { sessionColors as c, sessionStyles as s } from './sessionTheme';
+import { notifyAvatarDataChanged } from '../avatar-world/avatarSettings';
 
 export interface FreeformSessionScreenProps {
   client?: GymSupabaseClient;
@@ -231,6 +232,7 @@ export default function FreeformSessionScreen({
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
 
     // FR-8.2/AC-11/NFR-4: unlike Phase 8's progression suggestions (which
     // need a prescription row freeform sessions don't have), PR derivation

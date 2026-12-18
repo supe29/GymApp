@@ -87,6 +87,8 @@ export interface PlaceholderProp {
   color: string;
   /** Part of the zone's hero object: lighter, with a faint accent outline, so it reads on the dark. */
   hero?: boolean;
+  /** Turn about the vertical axis, in the zone's frame. */
+  rotationY?: number;
 }
 
 /** Opacity of the accent outline on hero objects: a hint of lime, not a glow. */
@@ -114,8 +116,15 @@ export const ZONE_PROPS: Record<ZoneId, PlaceholderProp[]> = {
     { size: [0.3, 0.25, 0.3], offset: [0.6, 1.13, -1.45], color: '#6e4f47' },
   ],
   progress: [
-    { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#3a3a3f' },
-    { size: [1.2, 2.0, 0.08], offset: [0, 1.0, -1.7], color: '#6c7884', hero: true },
+    { size: [1.6, 0.3, 1.6], offset: [0, 0.15, 0], color: '#3a3a3f', hero: true },
+    // The mirror stands off to one side, angled at the podium: it doesn't frame the avatar.
+    {
+      size: [1.0, 2.0, 0.08],
+      offset: [-1.6, 1.0, -1.1],
+      color: '#6c7884',
+      hero: true,
+      rotationY: 0.7,
+    },
   ],
 };
 
@@ -127,13 +136,42 @@ export interface ZoneEmpties {
 
 /** Height of the floor's top surface, where the avatar stands. */
 const FLOOR_TOP = 0;
-/** Where the avatar stands above the floor per zone: on the podium in Progress. */
-const SPOT_HEIGHT: Record<ZoneId, number> = {
-  workout: 0,
-  planning: 0,
-  nutrition: 0,
-  progress: 0.3,
+/**
+ * Where the avatar stands in each zone, in the zone's frame (x across, y up,
+ * -z towards the corner): in front of the rack and desk, beside the end of
+ * the kitchen counter (so the counter never hides the eating), and on top of
+ * the podium.
+ */
+export const SPOT_OFFSETS: Record<ZoneId, Vec3> = {
+  workout: [0, 0, 0],
+  planning: [0, 0, 0],
+  nutrition: [1.55, 0, -0.75],
+  progress: [0, 0.3, 0],
 };
+
+/** A point in a zone's frame, in world space. */
+export function zoneToWorld(zone: ZoneId, local: Vec3): Vec3 {
+  const theta = zoneRotationY(zone);
+  const [cx, cy, cz] = ZONE_CENTERS[zone];
+  const [x, y, z] = local;
+  return [
+    cx + x * Math.cos(theta) + z * Math.sin(theta),
+    cy + y,
+    cz - x * Math.sin(theta) + z * Math.cos(theta),
+  ];
+}
+
+/** Zones where the avatar slowly turns on the spot (radians per second). Off under reduced motion. */
+export const TURNTABLE_SPEED: Partial<Record<ZoneId, number>> = { progress: (Math.PI * 2) / 24 };
+
+/** The avatar fades in over this long after arriving at a zone's spot, instead of popping in. */
+export const AVATAR_FADE_IN_SECONDS = 0.2;
+
+/** The avatar's opacity `elapsed` seconds after it arrived. */
+export function avatarFadeOpacity(elapsed: number): number {
+  const x = Math.min(1, Math.max(0, elapsed / AVATAR_FADE_IN_SECONDS));
+  return x * x * (3 - 2 * x);
+}
 /** The avatar turns this far off facing the camera, for a three-quarter view. */
 export const AVATAR_TURN = 0.35;
 
@@ -161,17 +199,17 @@ const CAMERA_DISTANCE = Math.sqrt(framingDistance() ** 2 - CAMERA_RISE ** 2);
 const CAMERA_HEIGHT = LOOK_HEIGHT + CAMERA_RISE;
 
 function placeholderEmpties(zone: ZoneId): ZoneEmpties {
-  const [cx, , cz] = ZONE_CENTERS[zone];
-  const length = Math.hypot(cx, cz);
-  const toRoomCentre: Vec3 = [-cx / length, 0, -cz / length];
-  const spotY = FLOOR_TOP + SPOT_HEIGHT[zone];
+  const [sx, sy, sz] = zoneToWorld(zone, SPOT_OFFSETS[zone]);
+  const spotY = FLOOR_TOP + sy;
+  // The camera stands along the zone's +z (towards the room centre) from the spot.
+  const theta = zoneRotationY(zone);
   return {
     cam: [
-      cx + toRoomCentre[0] * CAMERA_DISTANCE,
+      sx + Math.sin(theta) * CAMERA_DISTANCE,
       spotY + CAMERA_HEIGHT,
-      cz + toRoomCentre[2] * CAMERA_DISTANCE,
+      sz + Math.cos(theta) * CAMERA_DISTANCE,
     ],
-    spot: [cx, spotY, cz],
+    spot: [sx, spotY, sz],
   };
 }
 

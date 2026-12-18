@@ -43,6 +43,7 @@ import { colors, ui } from '../../theme/theme';
 import MissedSessionCard from '../plan/MissedSessionCard';
 import ProgressionSuggestionCard from '../plan/ProgressionSuggestionCard';
 import { loadWeekSchedule, type WeekScheduleData } from '../plan/weekScheduleData';
+import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
 
 export interface DashboardScreenProps {
   client: GymSupabaseClient;
@@ -218,6 +219,7 @@ export default function DashboardScreen({
   onOpenPlan,
   now: nowProp,
 }: DashboardScreenProps) {
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   const { reduced } = useMotion();
   const [data, setData] = useState<DashboardData | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -342,6 +344,7 @@ export default function DashboardScreen({
       style={ui.screen}
       contentContainerStyle={[ui.content, styles.content]}
       testID="dashboard-screen"
+      {...collapseWorldOnScroll}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullToRefresh} tintColor={colors.accent} colors={[colors.accent]} />}
     >
       <Animated.View entering={staggerIn(0, reduced)} style={styles.greetingBlock}>

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import TabIcon, { type TabIconName } from '../components/TabIcon';
-import { renderAvatarWorldLayout } from '../features/avatar-world';
+import { AvatarBodyShapeProvider, renderAvatarWorldLayout } from '../features/avatar-world';
 import { colors } from '../theme/theme';
 import CampaignNavigator from '../features/campaign/CampaignNavigator';
 import CampaignToggle from '../features/campaign/CampaignToggle';
@@ -282,6 +282,7 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
 
   return (
     <BodyVariantProvider client={client} userId={userId}>
+      <AvatarBodyShapeProvider client={client} userId={userId}>
         <Tabs.Navigator
           layout={renderAvatarWorldLayout}
           screenOptions={({ route }) => ({
@@ -342,6 +343,7 @@ export default function MainTabs({ client = getSupabaseClient(), userId }: MainT
             )}
           </Tabs.Screen>
         </Tabs.Navigator>
+      </AvatarBodyShapeProvider>
     </BodyVariantProvider>
   );
 }

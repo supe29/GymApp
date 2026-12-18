@@ -22,6 +22,7 @@ import FoodSearchScreen from './FoodSearchScreen';
 import ManualBarcodeEntry from './ManualBarcodeEntry';
 import AppIcon from '../../components/ui/AppIcon';
 import { colors } from '../../theme/theme';
+import { notifyAvatarDataChanged } from '../avatar-world/avatarSettings';
 
 export interface DiaryScreenProps {
   client: GymSupabaseClient;
@@ -152,6 +153,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
     setSelectedFood(null);
     setMode('diary');
     await load();
@@ -163,6 +165,7 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
     await load();
   }
 

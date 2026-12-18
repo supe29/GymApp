@@ -5,12 +5,13 @@
 // geometry only: no asset licence. It faces local +z; WorldScene turns it to
 // face the zone's camera.
 
-import { useCallback, useMemo, useRef, type RefObject } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 
 import { BODY, HIP_HEIGHT, morphScales, type BodyMorphs, type Pose } from './avatarClips';
 import { useAvatarController } from './useAvatarController';
-import type { Vec3 } from './worldLayout';
+import { avatarFadeOpacity, AVATAR_FADE_IN_SECONDS, type Vec3 } from './worldLayout';
 import type { AvatarClip } from './worldTypes';
 
 const SKIN = '#b4bbc5';
@@ -47,12 +48,59 @@ export default function PlaceholderAvatar({
   rotationY,
   clip,
   morphs,
+  arrivalKey,
+  spinSpeed = 0,
 }: {
   position: Vec3;
   rotationY: number;
   clip: AvatarClip;
   morphs: BodyMorphs;
+  /** Changes when the avatar arrives at a new spot: it fades in from there. */
+  arrivalKey: string;
+  /** Turntable speed on this spot, radians per second (0: stands still). */
+  spinSpeed?: number;
 }) {
+  const root = useRef<THREE.Group>(null);
+  const belly = useRef<THREE.Mesh>(null);
+  const yoke = useRef<THREE.Mesh>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const arrival = useRef({ elapsed: 0, spin: 0 });
+  const materials = useRef<THREE.Material[]>([]);
+
+  // FR-11.2: on arriving at a spot, fade in rather than pop in, and start the turntable from the spot's facing.
+  useEffect(() => {
+    arrival.current = { elapsed: 0, spin: 0 };
+    invalidate();
+  }, [arrivalKey, invalidate]);
+
+  useEffect(() => {
+    const found: THREE.Material[] = [];
+    root.current?.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh)
+        found.push(...(Array.isArray(mesh.material) ? mesh.material : [mesh.material]));
+    });
+    materials.current = found;
+  }, []);
+
+  useFrame((_, delta) => {
+    const a = arrival.current;
+    const fading = a.elapsed < AVATAR_FADE_IN_SECONDS;
+    a.elapsed += Math.min(delta, 0.1);
+    a.spin += spinSpeed * Math.min(delta, 0.1);
+    const opacity = avatarFadeOpacity(a.elapsed);
+    for (const m of materials.current) {
+      const transparent = opacity < 1;
+      if (m.transparent !== transparent) {
+        m.transparent = transparent;
+        m.needsUpdate = true;
+      }
+      m.opacity = opacity;
+    }
+    root.current?.rotation.set(0, rotationY + a.spin, 0);
+    // While the world is paused (drawing on demand), keep drawing until the fade is done.
+    if (fading) invalidate();
+  });
   const hips = useRef<THREE.Group>(null);
   const spine = useRef<THREE.Group>(null);
   const neck = useRef<THREE.Group>(null);
@@ -77,6 +125,12 @@ export default function PlaceholderAvatar({
     spine.current?.rotation.set(pose.spine, 0, 0);
     neck.current?.rotation.set(pose.neck, 0, 0);
     torso.current?.scale.set(s.torsoWidth, 1, s.torsoDepth);
+    if (belly.current) {
+      belly.current.visible = s.belly > 0.02;
+      belly.current.scale.setScalar(Math.max(s.belly, 0.001));
+    }
+    // The yoke's length runs along its own y (turned onto x), so `shoulders` scales y.
+    yoke.current?.scale.set(s.yoke, s.shoulders, s.yoke);
     J.lShoulder?.position.setX(BODY.shoulderHalfWidth * s.shoulders);
     J.rShoulder?.position.setX(-BODY.shoulderHalfWidth * s.shoulders);
     J.lShoulder?.rotation.set(pose.lShoulder, 0, pose.lShoulderOut);
@@ -105,7 +159,7 @@ export default function PlaceholderAvatar({
   const bowlRotation = useMemo(() => new THREE.Euler(Math.PI / 2, 0, 0), []);
 
   return (
-    <group name="PlaceholderAvatar" position={position} rotation={[0, rotationY, 0]}>
+    <group ref={root} name="PlaceholderAvatar" position={position} rotation={[0, rotationY, 0]}>
       <group ref={hips} position={[0, HIP_HEIGHT, 0]}>
         {/* Pelvis */}
         <mesh position={[0, 0.02, 0]}>
@@ -115,6 +169,16 @@ export default function PlaceholderAvatar({
         <group ref={spine}>
           <mesh ref={torso} position={[0, BODY.torso / 2, 0]}>
             <capsuleGeometry args={[torsoRadius, BODY.torso - 2 * torsoRadius, 4, 12]} />
+            <meshLambertMaterial color={SKIN} />
+          </mesh>
+          {/* Fat: a belly at the front of the waist (hidden at the default shape). */}
+          <mesh ref={belly} position={[0, 0.17, 0.07]} scale={0.001} visible={false}>
+            <sphereGeometry args={[0.19, 16, 12]} />
+            <meshLambertMaterial color={SKIN} />
+          </mesh>
+          {/* Muscular: the shoulder yoke spreads and thickens. */}
+          <mesh ref={yoke} position={[0, BODY.torso - 0.08, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <capsuleGeometry args={[0.07, 2 * BODY.shoulderHalfWidth - 0.1, 4, 10]} />
             <meshLambertMaterial color={SKIN} />
           </mesh>
           <group ref={neck} position={[0, BODY.torso, 0]}>

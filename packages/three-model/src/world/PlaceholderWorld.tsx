@@ -38,7 +38,7 @@ function Block({ prop, accent }: { prop: PlaceholderProp; accent: string }) {
   );
   useEffect(() => () => edges?.dispose(), [edges]);
   return (
-    <group position={prop.offset}>
+    <group position={prop.offset} rotation={[0, prop.rotationY ?? 0, 0]}>
       <mesh>
         <boxGeometry args={prop.size} />
         <meshLambertMaterial color={color} />

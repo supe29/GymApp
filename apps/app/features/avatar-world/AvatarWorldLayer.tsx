@@ -29,6 +29,8 @@ import { AvatarWorld, type ZoneId } from 'three-model';
 import ThreeErrorBoundary from '../../components/ThreeErrorBoundary';
 import { useMotion } from '../../components/fx/motion';
 import { colors } from '../../theme/theme';
+import { useAvatarBodyShape } from './AvatarBodyShapeContext';
+import DevShapePanel, { useShapeOverride } from './DevShapePanel';
 import { useAvatarWorldCollapseRequested, useAvatarWorldPauseRequested } from './pauseStore';
 import {
   focusedRoute,
@@ -57,6 +59,20 @@ function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; child
   const appActive = useAppActive();
   const pauseRequested = useAvatarWorldPauseRequested();
   const collapseRequested = useAvatarWorldCollapseRequested();
+  // FR-11.4: the computed shape (default until loaded), with the __DEV__ sliders on top.
+  const computed = useAvatarBodyShape();
+  const shapeOverride = useShapeOverride();
+  const computedShape = useMemo(
+    () => ({ Fat: computed?.fat ?? 0.5, Muscular: computed?.muscular ?? 0 }),
+    [computed],
+  );
+  const bodyShape = useMemo(
+    () => ({
+      Fat: shapeOverride.Fat ?? computedShape.Fat,
+      Muscular: shapeOverride.Muscular ?? computedShape.Muscular,
+    }),
+    [shapeOverride, computedShape],
+  );
   const { reduced } = useMotion();
   const lastZone = useRef<ZoneId>('workout');
   const insets = useSafeAreaInsets();
@@ -105,6 +121,7 @@ function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; child
               reducedMotion={reduced}
               backgroundColor={colors.bg}
               accentColor={colors.accent}
+              bodyShape={bodyShape}
               testID="avatar-world"
             />
           </ThreeErrorBoundary>
@@ -123,6 +140,11 @@ function AvatarWorldLayerInner({ state, children }: { state: NavStateLike; child
           style={styles.fade}
         />
       </Animated.View>
+      {__DEV__ && world.shown && world.viewHeight > 0 ? (
+        <View style={[styles.devPanel, { top: insets.top + 6 }]} pointerEvents="box-none">
+          <DevShapePanel computed={computedShape} />
+        </View>
+      ) : null}
       <SafeAreaInsetsContext.Provider value={world.shown ? belowStripInsets : insets}>
         <View style={styles.tabs}>{children}</View>
       </SafeAreaInsetsContext.Provider>
@@ -177,6 +199,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   strip: { overflow: 'hidden', backgroundColor: colors.bg },
   tabs: { flex: 1 },
+  // Sized to its content, so its touches land inside it (Android ignores touches outside a parent).
+  devPanel: { position: 'absolute', right: 8, zIndex: 10 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STRIP_FADE_HEIGHT },
   topFade: { position: 'absolute', left: 0, right: 0, top: 0, height: TOP_FADE_HEIGHT },
 });

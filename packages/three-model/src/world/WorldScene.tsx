@@ -22,6 +22,7 @@ import {
   rimLightPosition,
   startCameraTransition,
   stepCameraTransition,
+  TURNTABLE_SPEED,
   visibleZones,
   type CameraPose,
   type CameraTransition,
@@ -69,6 +70,8 @@ function ZoneAvatar({
       rotationY={yaw}
       clip={clipForZone(zone, reducedMotion)}
       morphs={morphs}
+      arrivalKey={zone}
+      spinSpeed={reducedMotion ? 0 : (TURNTABLE_SPEED[zone] ?? 0)}
     />
   );
 }

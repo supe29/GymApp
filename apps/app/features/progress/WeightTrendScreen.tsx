@@ -7,6 +7,8 @@ import Svg, { Circle, Defs, LinearGradient, Polygon, Polyline, Stop } from 'reac
 import EmptyState from '../../components/EmptyState';
 import LogWeightModal from './LogWeightModal';
 import { colors } from '../../theme/theme';
+import { notifyAvatarDataChanged } from '../avatar-world/avatarSettings';
+import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
 
 export interface WeightTrendScreenProps {
   client: GymSupabaseClient;
@@ -24,6 +26,7 @@ function formatDate(iso: string): string {
 
 /** FR-8.1/UX-8/AC-12: body weight log with a trend chart, rendered in the user's preferred unit. */
 export default function WeightTrendScreen({ client, userId }: WeightTrendScreenProps) {
+  const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<PersistedWeightEntry[]>([]);
@@ -56,6 +59,7 @@ export default function WeightTrendScreen({ client, userId }: WeightTrendScreenP
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
     await load();
   }
 
@@ -65,6 +69,7 @@ export default function WeightTrendScreen({ client, userId }: WeightTrendScreenP
       setError(result.error);
       return;
     }
+    notifyAvatarDataChanged();
     await load();
   }
 
@@ -96,7 +101,7 @@ export default function WeightTrendScreen({ client, userId }: WeightTrendScreenP
   });
 
   return (
-    <ScrollView style={styles.container} testID="weight-trend-screen">
+    <ScrollView style={styles.container} testID="weight-trend-screen" {...collapseWorldOnScroll}>
       <Text style={styles.title}>Weight trend</Text>
 
       {error ? (

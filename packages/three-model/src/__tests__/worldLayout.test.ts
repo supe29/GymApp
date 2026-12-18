@@ -1,5 +1,7 @@
 import {
+  AVATAR_FADE_IN_SECONDS,
   AVATAR_TURN,
+  avatarFadeOpacity,
   CAMERA_EASE_SECONDS,
   CAMERA_FOV,
   cameraPoseFromEmpties,
@@ -20,7 +22,10 @@ import {
   ZONE_COLORS,
   ZONE_PROPS,
   ROOM_SIZE,
+  SPOT_OFFSETS,
+  TURNTABLE_SPEED,
   zoneRotationY,
+  zoneToWorld,
   type CameraPose,
   type CameraTransition,
 } from '../world/worldLayout';
@@ -80,11 +85,13 @@ describe('placeholder layout', () => {
     }
   });
 
-  it('stands the avatar spot on its zone, and the camera nearer the room centre', () => {
+  it('stands the avatar spot at its zone offset, and the camera nearer the room centre', () => {
     for (const zone of ZONE_IDS) {
       const [cx, , cz] = ZONE_CENTERS[zone];
       const { cam, spot } = PLACEHOLDER_EMPTIES[zone];
-      expect([spot[0], spot[2]]).toEqual([cx, cz]);
+      const expected = zoneToWorld(zone, SPOT_OFFSETS[zone]);
+      expect(spot[0]).toBeCloseTo(expected[0]);
+      expect(spot[2]).toBeCloseTo(expected[2]);
       expect(Math.hypot(cam[0], cam[2])).toBeLessThan(Math.hypot(cx, cz));
       expect(cam[1]).toBeGreaterThan(spot[1]);
     }
@@ -130,6 +137,7 @@ describe('framing (polish 1)', () => {
         const [ox, oy, oz] = prop.offset;
         const x = cx + ox * Math.cos(theta) + oz * Math.sin(theta);
         const z = cz - ox * Math.sin(theta) + oz * Math.cos(theta);
+        expect(zoneToWorld(zone, prop.offset)[0]).toBeCloseTo(x);
         expect(screenY(zone, [x, oy + prop.size[1] / 2, z])).toBeGreaterThan(0);
         expect(screenY(zone, [x, oy - prop.size[1] / 2, z])).toBeLessThan(1);
       }
@@ -147,6 +155,19 @@ describe('framing (polish 1)', () => {
     }
   });
 
+  it('stands the Nutrition avatar beside the counter’s end and in front of it, never behind it', () => {
+    const [counter] = ZONE_PROPS.nutrition;
+    const [sx, , sz] = SPOT_OFFSETS.nutrition;
+    expect(sx - 0.3).toBeGreaterThan(counter.offset[0] + counter.size[0] / 2);
+    expect(sz).toBeGreaterThan(counter.offset[2] + counter.size[2] / 2);
+  });
+
+  it('keeps the Progress mirror off to the side, angled, not framing the avatar', () => {
+    const mirror = ZONE_PROPS.progress.find((p) => p.size[1] >= 2)!;
+    expect(Math.abs(mirror.offset[0])).toBeGreaterThan(1);
+    expect(mirror.rotationY).toBeDefined();
+  });
+
   it('marks a hero object in every zone', () => {
     for (const zone of ZONE_IDS) expect(ZONE_PROPS[zone].some((p) => p.hero)).toBe(true);
   });
@@ -155,6 +176,21 @@ describe('framing (polish 1)', () => {
     expect(2 * framingDistance() * Math.tan((CAMERA_FOV * Math.PI) / 360)).toBeCloseTo(
       FRAMED_HEIGHT,
     );
+  });
+});
+
+describe('avatar arrival and turntable (FR-11.2)', () => {
+  it('fades the avatar in over AVATAR_FADE_IN_SECONDS', () => {
+    expect(avatarFadeOpacity(0)).toBe(0);
+    expect(avatarFadeOpacity(AVATAR_FADE_IN_SECONDS / 2)).toBeCloseTo(0.5);
+    expect(avatarFadeOpacity(AVATAR_FADE_IN_SECONDS)).toBe(1);
+    expect(avatarFadeOpacity(5)).toBe(1);
+  });
+
+  it('turns slowly only on the Progress podium', () => {
+    expect(Object.keys(TURNTABLE_SPEED)).toEqual(['progress']);
+    // A full turn takes longer than 15 s: slow enough to read.
+    expect((Math.PI * 2) / TURNTABLE_SPEED.progress!).toBeGreaterThan(15);
   });
 });
 
@@ -174,10 +210,10 @@ describe('one connected room (fix 2)', () => {
     }
   });
 
-  it('keeps camera paths short: every camera is within 1.5 m of the room centre', () => {
+  it('keeps camera paths short: every camera is within 3 m of the room centre', () => {
     for (const zone of ZONE_IDS) {
       const [x, , z] = PLACEHOLDER_EMPTIES[zone].cam;
-      expect(Math.hypot(x, z)).toBeLessThan(1.5);
+      expect(Math.hypot(x, z)).toBeLessThan(3);
     }
   });
 
