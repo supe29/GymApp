@@ -83,7 +83,10 @@ export async function loadBodyShape(
   client: GymSupabaseClient,
   userId: string,
   now: Date = new Date(),
+  /** Development testing only (DevShapePanel): count today's food so far too. */
+  options: { includeToday?: boolean } = {},
 ): Promise<BodyShape | null> {
+  const includeToday = __DEV__ && options.includeToday === true;
   const today = localDateString(now);
   const [settings, profileRes, weightRes, sessionsRes] = await Promise.all([
     loadAvatarSettings(userId),
@@ -112,10 +115,11 @@ export async function loadBodyShape(
 
   // Only full days after the latest weigh-in (or the baseline) count, up to yesterday.
   const from = latestDate(weightEntries, baseline.date) ?? baseline.date;
-  const yesterday = addDays(today, -1);
+  // The last day counted: yesterday (today isn't a full day yet), or today in the dev test mode.
+  const lastDay = includeToday ? today : addDays(today, -1);
   let dailyIntake: DailyIntake[] = [];
-  if (settings.weightVisualsEnabled && from < yesterday) {
-    const foodRes = await getFoodLogEntriesInRange(client, userId, addDays(from, 1), yesterday);
+  if (settings.weightVisualsEnabled && from < lastDay) {
+    const foodRes = await getFoodLogEntriesInRange(client, userId, addDays(from, 1), lastDay);
     dailyIntake = dailyIntakeFrom(foodRes.data ?? []);
   }
 
@@ -127,6 +131,7 @@ export async function loadBodyShape(
     tdeeKcal: tdeeFor(profile, latestWeight?.weightKg ?? profile.weight_kg),
     calorieFloorKcal: getCalorieFloor(profile.biological_sex),
     today,
+    includeToday,
     sessionDates: (sessionsRes.data ?? []).map((s) => localDateString(new Date(s.completedAt))),
     weightVisualsEnabled: settings.weightVisualsEnabled,
   });

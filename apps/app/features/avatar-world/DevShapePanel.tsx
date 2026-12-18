@@ -3,9 +3,17 @@
 // rendered at all in production builds.
 
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 
 import { colors } from '../../theme/theme';
+import { notifyAvatarDataChanged } from './avatarSettings';
 
 export interface ShapeOverride {
   Fat: number | null;
@@ -18,6 +26,38 @@ const listeners = new Set<() => void>();
 function setOverride(next: ShapeOverride) {
   override = next;
   for (const listener of listeners) listener();
+}
+
+/**
+ * Development testing only: count today's food so far in the body-shape
+ * calculation, so a change shows without waiting for the day to end. Off by
+ * default; the panel (the only way to turn it on) never renders in production.
+ */
+let includeTodayFood = false;
+const includeTodayListeners = new Set<() => void>();
+
+export function devIncludeTodayFood(): boolean {
+  return __DEV__ && includeTodayFood;
+}
+
+function setIncludeTodayFood(next: boolean) {
+  includeTodayFood = next;
+  for (const listener of includeTodayListeners) listener();
+  // Recompute the shape with the new rule.
+  notifyAvatarDataChanged();
+}
+
+function useIncludeTodayFood(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      includeTodayListeners.add(listener);
+      return () => {
+        includeTodayListeners.delete(listener);
+      };
+    },
+    () => includeTodayFood,
+    () => includeTodayFood,
+  );
 }
 
 /** The current dev override (both null when unused). */
@@ -78,6 +118,7 @@ export default function DevShapePanel({
 }) {
   const [open, setOpen] = useState(false);
   const current = useShapeOverride();
+  const includeToday = useIncludeTodayFood();
   const fat = current.Fat ?? computed.Fat;
   const muscular = current.Muscular ?? computed.Muscular;
   const overridden = current.Fat !== null || current.Muscular !== null;
@@ -107,6 +148,15 @@ export default function DevShapePanel({
             testID="dev-shape-muscular"
             onChange={(v) => setOverride({ ...override, Muscular: v })}
           />
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Count today&apos;s food</Text>
+            <Switch
+              testID="dev-shape-include-today"
+              value={includeToday}
+              onValueChange={setIncludeTodayFood}
+              trackColor={{ true: colors.accent, false: colors.border }}
+            />
+          </View>
           <Pressable
             testID="dev-shape-reset"
             onPress={() => setOverride({ Fat: null, Muscular: null })}
@@ -146,5 +196,6 @@ const styles = StyleSheet.create({
   label: { color: colors.text, fontSize: 11, fontWeight: '600' },
   track: { height: 22, borderRadius: 6, backgroundColor: colors.bg, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.accent, opacity: 0.6 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reset: { color: colors.muted, fontSize: 11, textDecorationLine: 'underline' },
 });

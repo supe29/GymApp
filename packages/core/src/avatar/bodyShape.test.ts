@@ -329,3 +329,25 @@ describe('date validation', () => {
     expect(() => computeMuscular(['2026-12-1'], day(0))).toThrow('YYYY-MM-DD');
   });
 });
+
+describe('includeToday (development testing only)', () => {
+  const todayIntake = [{ date: day(10), caloriesIn: TDEE + 770 }];
+
+  it('leaves today out by default: it is not a full day yet', () => {
+    expect(estimateAvatarWeightKg(fatInput({ dailyIntake: todayIntake }))).toBe(80);
+  });
+
+  it('counts today’s food so far when asked', () => {
+    expect(
+      estimateAvatarWeightKg(fatInput({ dailyIntake: todayIntake, includeToday: true })),
+    ).toBeCloseTo(80.1);
+  });
+
+  it('still never counts a day after today', () => {
+    expect(
+      estimateAvatarWeightKg(
+        fatInput({ dailyIntake: [{ date: day(11), caloriesIn: 9000 }], includeToday: true }),
+      ),
+    ).toBe(80);
+  });
+});

@@ -46,6 +46,11 @@ export interface FatInput {
   /** The SR-1 floor for the user (getCalorieFloor). */
   calorieFloorKcal: number;
   today: string;
+  /**
+   * Development testing only: also count today's food so far. Production never
+   * sets it — today isn't a full day yet (FR-11.4).
+   */
+  includeToday?: boolean;
 }
 
 export interface BodyShapeInput extends FatInput {
@@ -120,7 +125,8 @@ export function estimateAvatarWeightKg(input: FatInput): number {
   const counted = new Set<number>();
   for (const day of input.dailyIntake) {
     const d = dayNumber(day.date);
-    if (d <= anchorDay || d >= todayDay || counted.has(d)) continue;
+    const afterWindow = input.includeToday ? d > todayDay : d >= todayDay;
+    if (d <= anchorDay || afterWindow || counted.has(d)) continue;
     counted.add(d);
     balanceKcal += Math.max(day.caloriesIn, input.calorieFloorKcal) - input.tdeeKcal;
   }

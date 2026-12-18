@@ -116,6 +116,26 @@ describe('loadBodyShape (FR-11.4 with real data)', () => {
     expect(api.getFoodLogEntriesInRange).not.toHaveBeenCalled();
   });
 
+  it('leaves today out, unless the __DEV__ test mode asks to count it', async () => {
+    await saveAvatarBaseline('u1', { weightKg: 80, date: '2026-12-17' });
+    const tdee = tdeeFor(PROFILE as never, 80);
+    api.getFoodLogEntriesInRange.mockResolvedValue({
+      data: [food('2026-12-18', tdee + 770)] as never,
+      error: null,
+    });
+    // Production: yesterday is the baseline day, so nothing is queried or counted.
+    expect((await loadBodyShape(client, 'u1', NOW))?.fat).toBe(0.5);
+    expect(api.getFoodLogEntriesInRange).not.toHaveBeenCalled();
+    const shape = await loadBodyShape(client, 'u1', NOW, { includeToday: true });
+    expect(api.getFoodLogEntriesInRange).toHaveBeenCalledWith(
+      client,
+      'u1',
+      '2026-12-18',
+      '2026-12-18',
+    );
+    expect(shape?.fat).toBeCloseTo(0.50625, 4);
+  });
+
   it('returns null when the profile cannot be read', async () => {
     api.getProfile.mockResolvedValue({ data: null, error: 'nope' });
     expect(await loadBodyShape(client, 'u1', NOW)).toBeNull();

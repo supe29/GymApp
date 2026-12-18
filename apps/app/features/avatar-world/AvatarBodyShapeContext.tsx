@@ -10,6 +10,7 @@ import type { BodyShape } from 'core';
 
 import { subscribeAvatarDataChanged } from './avatarSettings';
 import { loadBodyShape } from './bodyShapeData';
+import { devIncludeTodayFood } from './DevShapePanel';
 
 const BodyShapeContext = createContext<BodyShape | null>(null);
 
@@ -30,7 +31,7 @@ export function AvatarBodyShapeProvider({
     const reload = () => {
       const mine = ++run;
       // A failure keeps the last shape: the avatar is decorative and must never break a tab.
-      loadBodyShape(client, userId)
+      loadBodyShape(client, userId, new Date(), { includeToday: devIncludeTodayFood() })
         .then((next) => {
           if (!cancelled && mine === run && next) setShape(next);
         })
