@@ -10,6 +10,7 @@ export * from './progressionSuggestions';
 export * from './foodSearch';
 export * from './barcodeLookup';
 export * from './foodLog';
+export * from './mealTemplates';
 export * from './weightEntries';
 export * from './personalRecords';
 export * from './sessionInsights';

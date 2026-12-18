@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
-import { applyExerciseSeed, applyFoodSeeds, asSuperuser, bootDatabase } from './support/harness.mjs';
+import { applyExerciseSeed, applyFoodSeeds, applyMealTemplateSeed, asSuperuser, bootDatabase } from './support/harness.mjs';
 
 let db;
 
@@ -15,6 +15,7 @@ before(async () => {
   ({ db } = await bootDatabase());
   await applyExerciseSeed(db);
   await applyFoodSeeds(db);
+  await applyMealTemplateSeed(db);
 });
 
 after(async () => {
@@ -257,5 +258,54 @@ describe('Phase 9: USDA food seed (docs/licensing/food-dataset-licenses.md)', ()
     await applyFoodSeeds(db);
     const after_ = await asSuperuser(db, 'select count(*)::int as n from public.food_items');
     assert.equal(after_.rows[0].n, before_.rows[0].n);
+  });
+});
+
+describe('Phase 17: curated meal plans (FR-7.6, AC-36)', () => {
+  test('9 curated plans, one per style and cuisine, each covering all four meal slots', async () => {
+    const { rows } = await asSuperuser(
+      db,
+      `select t.style, t.cuisine, count(distinct i.meal_slot)::int as slots
+         from public.meal_templates t join public.meal_template_items i on i.meal_template_id = t.id
+        where t.source = 'curated'
+        group by t.style, t.cuisine`,
+    );
+    assert.equal(rows.length, 9);
+    for (const row of rows) assert.equal(row.slots, 4, `${row.style}/${row.cuisine} should plan all four slots`);
+  });
+
+  test('AC-36: no Indian veg plan contains meat, fish or egg', async () => {
+    const { rows } = await asSuperuser(
+      db,
+      `select f.name from public.meal_templates t
+         join public.meal_template_items i on i.meal_template_id = t.id
+         join public.food_items f on f.id = i.food_item_id
+        where t.cuisine = 'indian_veg'`,
+    );
+    assert.ok(rows.length > 0);
+    const nonVeg = /(chicken|beef|pork|lamb|mutton|turkey|fish|salmon|tilapia|cod|tuna|mackerel|shrimp|prawn|egg)/i;
+    for (const row of rows) assert.ok(!nonVeg.test(row.name), `non-veg food in a veg plan: ${row.name}`);
+  });
+
+  test('FR-7.7: every curated plan can be scaled to any target from 1200 to 4000 kcal without clamping', async () => {
+    const { rows } = await asSuperuser(
+      db,
+      `select t.name, sum(i.base_portion_quantity * f.calories_per_portion)::float as kcal
+         from public.meal_templates t
+         join public.meal_template_items i on i.meal_template_id = t.id
+         join public.food_items f on f.id = i.food_item_id
+        where t.source = 'curated'
+        group by t.name`,
+    );
+    for (const row of rows) {
+      // Scale factor range is 0.4-2.5 (packages/core mealPlanScaler.ts).
+      assert.ok(1200 / row.kcal >= 0.4 && 4000 / row.kcal <= 2.5, `${row.name}: ${Math.round(row.kcal)} kcal is outside the scalable range`);
+    }
+  });
+
+  test('the seed is idempotent', async () => {
+    await applyMealTemplateSeed(db);
+    const { rows } = await asSuperuser(db, `select count(*)::int as n from public.meal_templates where source = 'curated'`);
+    assert.equal(rows[0].n, 9);
   });
 });

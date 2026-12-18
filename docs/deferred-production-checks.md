@@ -129,6 +129,13 @@ readiness review — see plan.md Phase 12/13.
       have only been type-checked and unit/parity-tested here. Run them on
       a real iOS and Android device, check NFR-2 load time with the `high`
       tier, and fall back to `quality="low"` where it isn't met (NFR-8).
+- [ ] **Phase 17 meal plans on the hosted project** — apply migration
+      `0016_meal_templates.sql`, then `supabase/seed/meal_templates_seed.sql`
+      (after the USDA food seed, which it references). The RLS cases ran
+      against PGlite (`supabase/tests/adversarial.test.mjs`), not a live
+      Supabase stack. Before public release, settle OQ-18 (dietitian review
+      of the 9 curated plans); until then the app shows a "not medical or
+      dietetic advice" note on them.
 
 - [ ] **Avatar world on device (Phase 18, FR-11, NFR-9, AC-38–AC-44)**: the
       native adapter (`packages/three-model/src/world/native/AvatarWorld.native.tsx`)

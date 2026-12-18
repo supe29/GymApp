@@ -1,0 +1,738 @@
+[
+  {
+    "key": "lean-indian_veg",
+    "name": "Lean Desi Veg",
+    "style": "lean",
+    "cuisine": "indian_veg",
+    "description": "High-protein vegetarian day: oats, dal, chana and curd, light on oil.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173904",
+        "grams": 50
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 250
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 100
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172421",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168463",
+        "grams": 100
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171284",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 80
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173757",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 170
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 20
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "171688",
+        "grams": 150
+      }
+    ]
+  },
+  {
+    "key": "balanced-indian_veg",
+    "name": "Everyday Desi Veg",
+    "style": "balanced",
+    "cuisine": "indian_veg",
+    "description": "Rajma-chawal, roti-sabzi and cottage cheese (paneer-style): a steady vegetarian day.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173904",
+        "grams": 60
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 300
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 120
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170567",
+        "grams": 15
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "175194",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168409",
+        "grams": 100
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171284",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 120
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "172179",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170017",
+        "grams": 100
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170397",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173412",
+        "grams": 5
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 170
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 30
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "169097",
+        "grams": 150
+      }
+    ]
+  },
+  {
+    "key": "mass-indian_veg",
+    "name": "Desi Veg Mass Gainer",
+    "style": "mass",
+    "cuisine": "indian_veg",
+    "description": "Extra rice, roti, cottage cheese and nuts for a calorie surplus without meat.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173904",
+        "grams": 80
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 350
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 150
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170567",
+        "grams": 25
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "171726",
+        "grams": 20
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 230
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172421",
+        "grams": 250
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "170440",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171284",
+        "grams": 200
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 160
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "172179",
+        "grams": 200
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173757",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173412",
+        "grams": 5
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 200
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 30
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173944",
+        "grams": 120
+      }
+    ]
+  },
+  {
+    "key": "lean-indian_nonveg",
+    "name": "Lean Desi Non-Veg",
+    "style": "lean",
+    "cuisine": "indian_nonveg",
+    "description": "Egg breakfast, chicken and fish with dal and sabzi, kept light.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173424",
+        "grams": 100
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "172183",
+        "grams": 100
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "171844",
+        "grams": 40
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170457",
+        "grams": 80
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171477",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172421",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168409",
+        "grams": 100
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 80
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "175177",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "168463",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 100
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "171284",
+        "grams": 200
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "171688",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 15
+      }
+    ]
+  },
+  {
+    "key": "balanced-indian_nonveg",
+    "name": "Everyday Desi Non-Veg",
+    "style": "balanced",
+    "cuisine": "indian_nonveg",
+    "description": "Egg bhurji, chicken curry-rice and fish-roti: a balanced day.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173424",
+        "grams": 150
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "171844",
+        "grams": 80
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170457",
+        "grams": 80
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171477",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172421",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171284",
+        "grams": 100
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 120
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "175177",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173412",
+        "grams": 5
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173944",
+        "grams": 120
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 30
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 150
+      }
+    ]
+  },
+  {
+    "key": "mass-indian_nonveg",
+    "name": "Desi Non-Veg Mass Gainer",
+    "style": "mass",
+    "cuisine": "indian_nonveg",
+    "description": "Big portions of chicken, eggs, rice and roti for a surplus.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173424",
+        "grams": 150
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "171844",
+        "grams": 120
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 300
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 120
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "168878",
+        "grams": 250
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172388",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "172421",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171284",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171844",
+        "grams": 140
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "171477",
+        "grams": 200
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170440",
+        "grams": 100
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "173412",
+        "grams": 5
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173904",
+        "grams": 40
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170872",
+        "grams": 200
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173806",
+        "grams": 25
+      }
+    ]
+  },
+  {
+    "key": "lean-western",
+    "name": "Lean Western",
+    "style": "lean",
+    "cuisine": "western",
+    "description": "Oats, chicken-rice and salmon with greens: classic cutting staples.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173904",
+        "grams": 50
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170894",
+        "grams": 170
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "171688",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171477",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169704",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169967",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "175168",
+        "grams": 130
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "168483",
+        "grams": 200
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "172183",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170567",
+        "grams": 20
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "169097",
+        "grams": 150
+      }
+    ]
+  },
+  {
+    "key": "balanced-western",
+    "name": "Everyday Western",
+    "style": "balanced",
+    "cuisine": "western",
+    "description": "Eggs on toast, chicken bowls and fish dinners: an all-round day.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173424",
+        "grams": 100
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "172688",
+        "grams": 80
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 120
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 250
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171477",
+        "grams": 170
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169704",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169967",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171413",
+        "grams": 5
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "175168",
+        "grams": 150
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170440",
+        "grams": 250
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 170
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170567",
+        "grams": 25
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "171688",
+        "grams": 150
+      }
+    ]
+  },
+  {
+    "key": "mass-western",
+    "name": "Western Mass Gainer",
+    "style": "mass",
+    "cuisine": "western",
+    "description": "Oats with peanut butter, double rice and extra protein snacks.",
+    "items": [
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173904",
+        "grams": 100
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "170872",
+        "grams": 350
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "173944",
+        "grams": 150
+      },
+      {
+        "mealSlot": "breakfast",
+        "fdcId": "172470",
+        "grams": 20
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171477",
+        "grams": 200
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169704",
+        "grams": 300
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "169967",
+        "grams": 150
+      },
+      {
+        "mealSlot": "lunch",
+        "fdcId": "171413",
+        "grams": 10
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "175168",
+        "grams": 180
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "168483",
+        "grams": 300
+      },
+      {
+        "mealSlot": "dinner",
+        "fdcId": "170472",
+        "grams": 150
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "170894",
+        "grams": 200
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "172688",
+        "grams": 80
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "172470",
+        "grams": 20
+      },
+      {
+        "mealSlot": "snack",
+        "fdcId": "173424",
+        "grams": 100
+      }
+    ]
+  }
+]

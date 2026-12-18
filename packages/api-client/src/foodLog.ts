@@ -22,6 +22,8 @@ export interface LogFoodEntryInput {
   mealSlot: MealSlot;
   portionQuantity: number;
   logDate: string;
+  /** FR-7.8: set when the entry is logged from a followed meal plan. */
+  mealTemplateItemId?: string | null;
 }
 
 /** A logged entry joined with its food item's macros — a structural superset of core's `FoodLogEntryWithFoodItem`, usable directly with `computeDailyTotals`/`groupByMealSlot`, plus the extra fields the diary UI needs to render/delete each row. */
@@ -31,6 +33,8 @@ export interface FoodLogEntryForDiary extends FoodLogEntryWithFoodItem {
   portionDescription: string;
   logDate: string;
   loggedAt: string;
+  /** FR-7.8: the planned item this entry was logged from, if any. */
+  mealTemplateItemId?: string | null;
 }
 
 function toPersisted(row: FoodLogEntryRow): PersistedFoodLogEntry {
@@ -74,6 +78,7 @@ export async function logFoodEntry(
       meal_slot: input.mealSlot,
       portion_quantity: input.portionQuantity,
       log_date: input.logDate,
+      ...(input.mealTemplateItemId ? { meal_template_item_id: input.mealTemplateItemId } : {}),
     })
     .select()
     .single();
@@ -81,6 +86,45 @@ export async function logFoodEntry(
     return { data: null, error: error ? error.message : 'Failed to log food entry.' };
   }
   return { data: toPersisted(data), error: null };
+}
+
+/**
+ * FR-7.8: logs several entries at once (one tap on a planned meal slot),
+ * all pinned to the user's current nutrition target, in one insert so a
+ * slot is logged entirely or not at all.
+ */
+export async function logFoodEntries(
+  client: GymSupabaseClient,
+  userId: string,
+  inputs: LogFoodEntryInput[],
+): Promise<ApiResult<PersistedFoodLogEntry[]>> {
+  if (inputs.length === 0) return { data: [], error: null };
+  const targetsRes = await getCurrentNutritionTargets(client, userId);
+  if (targetsRes.error) {
+    return { data: null, error: targetsRes.error };
+  }
+  if (!targetsRes.data) {
+    return { data: null, error: 'No active nutrition targets found; generate targets first.' };
+  }
+  const targetId = targetsRes.data.id;
+  const { data, error } = await client
+    .from('food_log_entries')
+    .insert(
+      inputs.map((input) => ({
+        user_id: userId,
+        food_item_id: input.foodItemId,
+        nutrition_target_id: targetId,
+        meal_slot: input.mealSlot,
+        portion_quantity: input.portionQuantity,
+        log_date: input.logDate,
+        meal_template_item_id: input.mealTemplateItemId ?? null,
+      })),
+    )
+    .select();
+  if (error || !data) {
+    return { data: null, error: error ? error.message : 'Failed to log planned meal.' };
+  }
+  return { data: data.map(toPersisted), error: null };
 }
 
 /**
@@ -158,6 +202,7 @@ async function joinFoodItems(
       portionDescription: foodItem.portion_description,
       logDate: entry.log_date,
       loggedAt: entry.logged_at,
+      mealTemplateItemId: entry.meal_template_item_id ?? null,
     });
   }
   return { data: joined, error: null };

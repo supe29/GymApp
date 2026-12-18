@@ -1,4 +1,4 @@
-// Typed bindings for the schema created by /supabase/migrations/0001-0015.
+// Typed bindings for the schema created by /supabase/migrations/0001-0016.
 //
 // Hand-authored to match those migrations exactly, because generating this
 // file the normal way (`supabase gen types typescript --local`) requires a
@@ -312,11 +312,13 @@ export interface Database {
           log_date: string;
           logged_at: string;
           created_at: string;
+          /** FR-7.8/DR-8 (0016): the planned item this entry was logged from. */
+          meal_template_item_id: string | null;
         };
         Insert: Omit<
           Database['public']['Tables']['food_log_entries']['Row'],
-          'id' | 'created_at' | 'logged_at'
-        > & { id?: string; logged_at?: string };
+          'id' | 'created_at' | 'logged_at' | 'meal_template_item_id'
+        > & { id?: string; logged_at?: string; meal_template_item_id?: string | null };
         Update: Partial<Database['public']['Tables']['food_log_entries']['Insert']>;
         Relationships: never[];
       };
@@ -426,6 +428,62 @@ export interface Database {
           >;
         // Append-only (DR-7, 0013): no update or delete grant.
         Update: never;
+        Relationships: never[];
+      };
+      meal_templates: {
+        Row: {
+          id: string;
+          source: 'curated' | 'user';
+          owner_user_id: string | null;
+          name: string;
+          description: string | null;
+          style: 'lean' | 'balanced' | 'mass' | null;
+          cuisine: 'indian_veg' | 'indian_nonveg' | 'western' | null;
+          version: number;
+          supersedes_template_id: string | null;
+          superseded_at: string | null;
+          archived_at: string | null;
+          created_at: string;
+        };
+        Insert: Pick<Database['public']['Tables']['meal_templates']['Row'], 'source' | 'name'> &
+          Partial<Omit<Database['public']['Tables']['meal_templates']['Row'], 'source' | 'name' | 'created_at'>>;
+        Update: Partial<Pick<Database['public']['Tables']['meal_templates']['Row'], 'name' | 'superseded_at' | 'archived_at'>>;
+        Relationships: never[];
+      };
+      meal_template_items: {
+        Row: {
+          id: string;
+          meal_template_id: string;
+          food_item_id: string;
+          meal_slot: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+          /** ISO weekday 1-7, or null for every day. */
+          day_of_week: number | null;
+          base_portion_quantity: number;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['meal_template_items']['Row'], 'id' | 'created_at' | 'day_of_week' | 'sort_order'> & {
+          id?: string;
+          day_of_week?: number | null;
+          sort_order?: number;
+        };
+        Update: Partial<Database['public']['Tables']['meal_template_items']['Insert']>;
+        Relationships: never[];
+      };
+      user_meal_plans: {
+        Row: {
+          id: string;
+          user_id: string;
+          meal_template_id: string;
+          nutrition_target_id: string | null;
+          scale_factor: number;
+          started_on: string;
+          ended_on: string | null;
+          created_at: string;
+        };
+        Insert: Pick<Database['public']['Tables']['user_meal_plans']['Row'], 'user_id' | 'meal_template_id' | 'started_on'> &
+          Partial<Pick<Database['public']['Tables']['user_meal_plans']['Row'], 'id' | 'nutrition_target_id' | 'scale_factor' | 'ended_on'>>;
+        Update: Partial<Pick<Database['public']['Tables']['user_meal_plans']['Row'], 'ended_on'>>;
         Relationships: never[];
       };
     };

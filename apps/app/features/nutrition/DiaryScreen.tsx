@@ -1,27 +1,38 @@
 import {
   deleteFoodLogEntry,
+  getActiveMealPlan,
   getCurrentNutritionTargets,
   getFoodLogEntriesForDate,
+  logFoodEntries,
   logFoodEntry,
   lookupFoodByBarcode,
+  saveDayAsMealTemplate,
+  type ActiveMealPlan,
   type FoodLogEntryForDiary,
+  type MealTemplateItemForDisplay,
   type GymSupabaseClient,
   type PersistedFoodItem,
   type PersistedNutritionTargets,
 } from 'api-client';
 import { computeDailyTotals, groupByMealSlot, localDateString, type MealSlot } from 'core';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import EmptyState from '../../components/EmptyState';
 import { useCollapseAvatarWorldOnScroll } from '../avatar-world/pauseStore';
-import NumberStepper from '../../components/NumberStepper';
+import AppIcon from '../../components/ui/AppIcon';
+import { colors } from '../../theme/theme';
 import BarcodeScanScreen from './BarcodeScanScreen';
+import CalorieRingCard from './components/CalorieRingCard';
+import DateStrip from './components/DateStrip';
+import MacroBarsCard from './components/MacroBarsCard';
+import MealSlotCard, { MEAL_SLOTS } from './components/MealSlotCard';
+import TodayPlanCard, { plannedItemsForDate } from './components/TodayPlanCard';
+import ConfirmPortionScreen from './ConfirmPortionScreen';
 import CustomFoodForm from './CustomFoodForm';
 import FoodSearchScreen from './FoodSearchScreen';
 import ManualBarcodeEntry from './ManualBarcodeEntry';
-import AppIcon from '../../components/ui/AppIcon';
-import { colors } from '../../theme/theme';
+import MealPlansScreen from './MealPlansScreen';
 import { notifyAvatarDataChanged } from '../avatar-world/avatarSettings';
 
 export interface DiaryScreenProps {
@@ -29,38 +40,23 @@ export interface DiaryScreenProps {
   userId: string;
 }
 
-type Mode = 'diary' | 'search' | 'custom' | 'scan' | 'manual-barcode' | 'confirm-portion';
-
-const MEAL_SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-const MEAL_SLOT_LABEL: Record<MealSlot, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
-};
+type Mode = 'diary' | 'search' | 'custom' | 'scan' | 'manual-barcode' | 'confirm-portion' | 'meal-plans';
 
 /**
- * FR-7.1/FR-7.2/FR-7.3/FR-7.4/UX-7/UX-8/AC-9/AC-10: the food diary — logs
- * entries via search, barcode scan, or manual/custom entry, and shows
- * running daily totals against the user's current nutrition targets.
- * Owns the whole search/scan/confirm flow inline (no Phase 11 navigation
- * exists yet), the same pattern SessionScreen established in Phase 7/8.
+ * FR-7.1/FR-7.2/FR-7.3/FR-7.4/UX-7/UX-8/UX-13/AC-9/AC-10: the food diary —
+ * logs entries via search, barcode scan, or manual/custom entry, and shows
+ * the day's calories as a ring and macros as bars against the user's
+ * current nutrition targets, with a card per meal slot. Any day can be
+ * opened from the date strip. Owns the search/scan/confirm flow inline.
+ *
+ * FR-7.5–FR-7.8: while the user follows a meal plan, a "Today's plan" card
+ * logs planned meals with one tap; any logged day can be saved as a template.
  */
-function parseMetricPortion(description: string): { amount: number; unit: 'g' | 'ml' } | null {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*(g|ml)\s*$/i.exec(description);
-  if (!match) return null;
-  return { amount: Number(match[1]), unit: match[2].toLowerCase() as 'g' | 'ml' };
-}
-
-function formatPortion(quantity: number, description: string): string {
-  const metric = parseMetricPortion(description);
-  return metric ? `${Math.round(quantity * metric.amount)} ${metric.unit}` : `${quantity} × ${description}`;
-}
-
 export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   const collapseWorldOnScroll = useCollapseAvatarWorldOnScroll();
   // Local calendar date, not UTC: an evening log must land on today, matching the dashboard.
-  const [date] = useState(() => localDateString());
+  const [today] = useState(() => localDateString());
+  const [date, setDate] = useState(today);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<FoodLogEntryForDiary[]>([]);
@@ -68,16 +64,24 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
 
   const [mode, setMode] = useState<Mode>('diary');
   const [selectedFood, setSelectedFood] = useState<PersistedFoodItem | null>(null);
-  const [mealSlot, setMealSlot] = useState<MealSlot>('breakfast');
-  const [portionQuantity, setPortionQuantity] = useState<number | null>(1);
+  /** Slot the add flow was started from; preselected on the confirm step. */
+  const [pendingSlot, setPendingSlot] = useState<MealSlot>('breakfast');
   const [barcodeNotice, setBarcodeNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [activePlan, setActivePlan] = useState<ActiveMealPlan | null>(null);
+  const [loggingSlot, setLoggingSlot] = useState<MealSlot | 'all' | null>(null);
+  const [templateName, setTemplateName] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const load = useCallback(async () => {
-    const [entriesRes, targetsRes] = await Promise.all([
+    const [entriesRes, targetsRes, planRes] = await Promise.all([
       getFoodLogEntriesForDate(client, userId, date),
       getCurrentNutritionTargets(client, userId),
+      getActiveMealPlan(client, userId),
     ]);
+    // A failed plan lookup only hides the plan card; the diary still works.
+    setActivePlan(planRes.error ? null : planRes.data);
     if (entriesRes.error) {
       setError(entriesRes.error);
     } else {
@@ -95,14 +99,23 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
     load();
   }, [load]);
 
-  function handleStartSearch() {
+  function handleChangeDate(next: string) {
+    setTemplateName(null);
+    setNotice(null);
     setError(null);
+    setDate(next);
+  }
+
+  function handleStartSearch(slot: MealSlot = 'breakfast') {
+    setError(null);
+    setPendingSlot(slot);
     setMode('search');
   }
 
   function handleStartScan() {
     setError(null);
     setBarcodeNotice(null);
+    setPendingSlot('breakfast');
     setMode('scan');
   }
 
@@ -123,23 +136,18 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
 
   function handleSelectFood(food: PersistedFoodItem) {
     setSelectedFood(food);
-    setMealSlot('breakfast');
-    setPortionQuantity(1);
     setMode('confirm-portion');
   }
 
   function handleCancelFlow() {
     setSelectedFood(null);
     setBarcodeNotice(null);
+    setError(null);
     setMode('diary');
   }
 
-  // Portions like "100g"/"250 ml" let the user enter the actual amount
-  // eaten instead of a multiplier; anything else ("1 slice") stays in portions.
-  const portionGrams = selectedFood ? parseMetricPortion(selectedFood.portionDescription) : null;
-
-  async function handleConfirmLog() {
-    if (!selectedFood || portionQuantity == null || portionQuantity <= 0) return;
+  async function handleConfirmLog(mealSlot: MealSlot, portionQuantity: number) {
+    if (!selectedFood) return;
     setSaving(true);
     setError(null);
     const result = await logFoodEntry(client, userId, {
@@ -159,6 +167,44 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
     await load();
   }
 
+  async function handleLogPlanned(items: MealTemplateItemForDisplay[], slot: MealSlot | 'all') {
+    if (items.length === 0) return;
+    setLoggingSlot(slot);
+    setError(null);
+    const result = await logFoodEntries(
+      client,
+      userId,
+      items.map((item) => ({
+        foodItemId: item.foodItemId,
+        mealSlot: item.mealSlot,
+        portionQuantity: item.portionQuantity,
+        logDate: date,
+        mealTemplateItemId: item.id,
+      })),
+    );
+    setLoggingSlot(null);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    notifyAvatarDataChanged();
+    await load();
+  }
+
+  async function handleSaveTemplate() {
+    if (templateName == null) return;
+    setSaving(true);
+    setError(null);
+    const result = await saveDayAsMealTemplate(client, userId, date, templateName);
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setTemplateName(null);
+    setNotice('Saved. Open Meal plans › My templates to follow it all week.');
+  }
+
   async function handleDeleteEntry(entryId: string) {
     const result = await deleteFoodLogEntry(client, userId, entryId);
     if (result.error) {
@@ -172,7 +218,9 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   if (!loaded) {
     return (
       <View style={styles.container}>
-        <Text testID="diary-loading" style={styles.muted}>Loading...</Text>
+        <Text testID="diary-loading" style={styles.muted}>
+          Loading...
+        </Text>
       </View>
     );
   }
@@ -198,74 +246,81 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
   }
 
   if (mode === 'manual-barcode') {
+    return <ManualBarcodeEntry notice={barcodeNotice} onSubmit={handleBarcodeResolved} onCancel={handleCancelFlow} />;
+  }
+
+  if (mode === 'meal-plans') {
     return (
-      <ManualBarcodeEntry
-        notice={barcodeNotice}
-        onSubmit={handleBarcodeResolved}
-        onCancel={handleCancelFlow}
+      <MealPlansScreen
+        client={client}
+        userId={userId}
+        targets={currentTargets}
+        activeTemplateId={activePlan?.template.id ?? null}
+        today={today}
+        onCancel={() => setMode('diary')}
+        onDone={async () => {
+          setMode('diary');
+          setDate(today);
+          await load();
+        }}
       />
     );
   }
 
   if (mode === 'confirm-portion' && selectedFood) {
     return (
-      <View style={styles.container} testID="diary-confirm-portion">
-        <Text style={styles.title}>{selectedFood.name}</Text>
-        <Text style={styles.subtle}>{selectedFood.portionDescription}</Text>
+      <ConfirmPortionScreen
+        food={selectedFood}
+        initialSlot={pendingSlot}
+        saving={saving}
+        error={error}
+        onConfirm={handleConfirmLog}
+        onCancel={handleCancelFlow}
+      />
+    );
+  }
 
-        <Text style={styles.label}>Meal</Text>
-        <View style={styles.mealSlotRow}>
-          {MEAL_SLOTS.map((slot) => (
-            <Pressable
-              key={slot}
-              testID={`diary-meal-slot-${slot}`}
-              style={[styles.mealSlotButton, mealSlot === slot && styles.mealSlotButtonActive]}
-              onPress={() => setMealSlot(slot)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: mealSlot === slot }}
-            >
-              <Text style={[styles.mealSlotText, mealSlot === slot && styles.mealSlotTextActive]}>
-                {MEAL_SLOT_LABEL[slot]}
-              </Text>
+  const totals = computeDailyTotals(entries);
+  const mealGroups = groupByMealSlot(entries);
+  const isToday = date === today;
+  const plannedToday = activePlan ? plannedItemsForDate(activePlan, date) : [];
+  const heading = isToday
+    ? "Today's diary"
+    : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.content}
+        testID="diary-screen"
+        {...collapseWorldOnScroll}
+      >
+        <View style={styles.headerRow}>
+          <Text style={styles.title} testID="diary-heading">
+            {heading}
+          </Text>
+          {!isToday ? (
+            <Pressable testID="diary-back-to-today" onPress={() => handleChangeDate(today)} accessibilityRole="button" style={styles.todayPill}>
+              <Text style={styles.todayPillText}>Today</Text>
             </Pressable>
-          ))}
+          ) : null}
+          <Pressable
+            testID="diary-meal-plans-button"
+            onPress={() => {
+              setError(null);
+              setNotice(null);
+              setMode('meal-plans');
+            }}
+            accessibilityRole="button"
+            style={styles.plansButton}
+          >
+            <AppIcon name="calendar" color={colors.accentInk} size={16} />
+            <Text style={styles.plansButtonText}>Meal plans</Text>
+          </Pressable>
         </View>
 
-        {portionGrams ? (
-          <>
-            <Text style={styles.label}>Amount ({portionGrams.unit})</Text>
-            <View style={styles.stepperRow}>
-              <NumberStepper
-                testID="diary-amount"
-                label="amount"
-                value={portionQuantity == null ? null : Math.round(portionQuantity * portionGrams.amount)}
-                onChange={(v) => setPortionQuantity(v == null ? null : v / portionGrams.amount)}
-                step={10}
-                min={1}
-                unit={portionGrams.unit}
-              />
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={styles.label}>Portions</Text>
-            <View style={styles.stepperRow}>
-              <NumberStepper
-                testID="diary-portion"
-                label="portions"
-                value={portionQuantity}
-                onChange={setPortionQuantity}
-                step={0.5}
-                min={0.1}
-              />
-            </View>
-          </>
-        )}
-        {portionQuantity != null ? (
-          <Text testID="diary-portion-total" style={styles.subtle}>
-            {Math.round(selectedFood.caloriesPerPortion * portionQuantity)} kcal
-          </Text>
-        ) : null}
+        <DateStrip date={date} today={today} onChange={handleChangeDate} />
 
         {error ? (
           <Text testID="diary-error" style={styles.error} accessibilityRole="alert">
@@ -273,222 +328,195 @@ export default function DiaryScreen({ client, userId }: DiaryScreenProps) {
           </Text>
         ) : null}
 
-        <Pressable
-          testID="diary-confirm-log-button"
-          style={styles.logButton}
-          disabled={saving}
-          onPress={handleConfirmLog}
-          accessibilityRole="button"
-        >
-          <Text style={styles.logButtonText}>{saving ? 'Logging…' : 'Log food'}</Text>
-        </Pressable>
-        <Pressable
-          testID="diary-confirm-cancel"
-          style={styles.cancelButton}
-          onPress={handleCancelFlow}
-          accessibilityRole="button"
-        >
-          <Text style={styles.cancelButtonText}>Cancel</Text>
-        </Pressable>
-      </View>
-    );
-  }
+        <View testID="diary-totals">
+          <CalorieRingCard testID="diary-calorie-ring" eaten={totals.calories} target={currentTargets?.dailyCalories ?? null} />
+          <MacroBarsCard
+            testID="diary-macros"
+            proteinG={totals.proteinG}
+            carbsG={totals.carbsG}
+            fatG={totals.fatG}
+            targets={currentTargets ? { proteinG: currentTargets.proteinG, carbsG: currentTargets.carbsG, fatG: currentTargets.fatG } : null}
+          />
+        </View>
 
-  const totals = computeDailyTotals(entries);
-  const mealGroups = groupByMealSlot(entries);
+        {notice ? (
+          <Text testID="diary-notice" style={styles.notice}>
+            {notice}
+          </Text>
+        ) : null}
 
-  return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      testID="diary-screen"
-      {...collapseWorldOnScroll}
-    >
-      <Text style={styles.title}>Today&apos;s diary</Text>
+        {activePlan && plannedToday.length > 0 ? (
+          <TodayPlanCard
+            plan={activePlan}
+            date={date}
+            entries={entries}
+            loggingSlot={loggingSlot}
+            onLogItems={handleLogPlanned}
+            onSwap={(slot) => handleStartSearch(slot)}
+            onManage={() => setMode('meal-plans')}
+          />
+        ) : null}
 
-      {error ? (
-        <Text testID="diary-error" style={styles.error} accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
+        {entries.length === 0 && !activePlan ? (
+          <EmptyState
+            testID="diary-empty"
+            title={isToday ? 'No food logged yet today' : 'No food logged on this day'}
+            message="Search for a food to log your first entry, or tap + on a meal."
+            actionLabel="Search food"
+            onAction={() => handleStartSearch()}
+          />
+        ) : null}
 
-      <View testID="diary-totals" style={styles.totalsCard}>
-        <Text style={styles.totalsRow}>
-          Calories: {Math.round(totals.calories)}
-          {currentTargets ? ` / ${currentTargets.dailyCalories}` : ''}
-        </Text>
-        <Text style={styles.totalsRow}>
-          Protein: {Math.round(totals.proteinG)}g{currentTargets ? ` / ${currentTargets.proteinG}g` : ''}
-        </Text>
-        <Text style={styles.totalsRow}>
-          Carbs: {Math.round(totals.carbsG)}g{currentTargets ? ` / ${currentTargets.carbsG}g` : ''}
-        </Text>
-        <Text style={styles.totalsRow}>
-          Fat: {Math.round(totals.fatG)}g{currentTargets ? ` / ${currentTargets.fatG}g` : ''}
-        </Text>
-      </View>
+        {MEAL_SLOTS.map((slot) => (
+          <MealSlotCard key={slot} slot={slot} entries={mealGroups.get(slot) ?? []} onAdd={handleStartSearch} onDelete={handleDeleteEntry} />
+        ))}
 
-      {MEAL_SLOTS.map((slot) => {
-        const slotEntries = mealGroups.get(slot) ?? [];
-        if (slotEntries.length === 0) return null;
-        return (
-          <View key={slot} testID={`diary-meal-group-${slot}`} style={styles.mealGroup}>
-            <Text style={styles.mealGroupTitle}>{MEAL_SLOT_LABEL[slot]}</Text>
-            {slotEntries.map((entry) => (
-              <View key={entry.id} testID={`diary-entry-${entry.id}`} style={styles.entryRow}>
-                <View style={styles.entryMain}>
-                  <Text style={styles.entryName}>{entry.foodName}</Text>
-                  <Text style={styles.entryMeta}>
-                    {formatPortion(entry.portionQuantity, entry.portionDescription)} · {Math.round(entry.caloriesPerPortion * entry.portionQuantity)} kcal
-                  </Text>
-                </View>
+        {entries.length > 0 ? (
+          templateName == null ? (
+            <Pressable
+              testID="diary-save-template-button"
+              onPress={() => {
+                setNotice(null);
+                setTemplateName(isToday ? 'My week' : `My week (${heading})`);
+              }}
+              accessibilityRole="button"
+              style={styles.saveTemplateLink}
+            >
+              <AppIcon name="history" color={colors.accent} size={16} />
+              <Text style={styles.saveTemplateLinkText}>Save this day as a template</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.saveTemplateCard} testID="diary-save-template-form">
+              <Text style={styles.saveTemplateLabel}>Template name</Text>
+              <TextInput
+                testID="diary-save-template-name"
+                value={templateName}
+                onChangeText={setTemplateName}
+                maxLength={80}
+                style={styles.input}
+                placeholderTextColor={colors.faint}
+                placeholder="e.g. High-protein week"
+                accessibilityLabel="Template name"
+              />
+              <View style={styles.saveTemplateActions}>
+                <Pressable testID="diary-save-template-cancel" onPress={() => setTemplateName(null)} accessibilityRole="button" style={styles.saveTemplateCancel}>
+                  <Text style={styles.saveTemplateCancelText}>Cancel</Text>
+                </Pressable>
                 <Pressable
-                  testID={`diary-entry-${entry.id}-delete`}
-                  onPress={() => handleDeleteEntry(entry.id)}
+                  testID="diary-save-template-confirm"
+                  onPress={handleSaveTemplate}
+                  disabled={saving}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${entry.foodName} from today's diary`}
+                  style={[styles.saveTemplateConfirm, saving && styles.disabled]}
                 >
-                  <Text style={styles.deleteText}>Remove</Text>
+                  <Text style={styles.saveTemplateConfirmText}>{saving ? 'Saving…' : 'Save template'}</Text>
                 </Pressable>
               </View>
-            ))}
-          </View>
-        );
-      })}
+            </View>
+          )
+        ) : null}
+      </ScrollView>
 
-      {entries.length === 0 ? (
-        <EmptyState
-          testID="diary-empty"
-          title="No food logged yet today"
-          message="Search for a food to log your first entry."
-          actionLabel="Search food"
-          onAction={handleStartSearch}
-        />
-      ) : null}
-
-      <View style={styles.actionsRow}>
-        <Pressable testID="diary-add-search-button" style={styles.actionButton} onPress={handleStartSearch} accessibilityRole="button">
+      <View style={styles.actionBar}>
+        <Pressable testID="diary-add-search-button" style={styles.actionButton} onPress={() => handleStartSearch()} accessibilityRole="button">
           <AppIcon name="search" color={colors.accent} size={18} />
           <Text style={styles.actionButtonText}>Search</Text>
         </Pressable>
         <Pressable testID="diary-add-scan-button" style={styles.actionButton} onPress={handleStartScan} accessibilityRole="button">
           <AppIcon name="barcode" color={colors.accent} size={18} />
-          <Text style={styles.actionButtonText}>Scan barcode</Text>
+          <Text style={styles.actionButtonText}>Scan</Text>
         </Pressable>
         <Pressable
           testID="diary-add-custom-button"
           style={styles.actionButton}
           onPress={() => {
             setError(null);
+            setPendingSlot('breakfast');
             setMode('custom');
           }}
           accessibilityRole="button"
         >
           <AppIcon name="edit" color={colors.accent} size={18} />
-          <Text style={styles.actionButtonText}>Custom food</Text>
+          <Text style={styles.actionButtonText}>Custom</Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
-  content: { paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  muted: { color: colors.muted },
-  title: { fontSize: 28, fontWeight: '900', marginBottom: 14, color: colors.text, letterSpacing: -0.4 },
-  subtle: { fontSize: 14, color: colors.muted, marginBottom: 16 },
-  label: { fontSize: 12, fontWeight: '800', marginTop: 16, marginBottom: 8, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  muted: { color: colors.muted, padding: 16 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  title: { flex: 1, fontSize: 28, fontWeight: '900', color: colors.text, letterSpacing: -0.4 },
+  todayPill: { backgroundColor: colors.accentDim, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  todayPillText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
   error: { color: colors.danger, marginVertical: 8, fontWeight: '600' },
-  totalsCard: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
-  totalsRow: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    fontSize: 15,
-    fontWeight: '800',
+  notice: { color: colors.success, backgroundColor: colors.successDim, borderRadius: 12, padding: 12, marginBottom: 12, fontWeight: '600' },
+  plansButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.accent,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginLeft: 8,
+  },
+  plansButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 13 },
+  saveTemplateLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 },
+  saveTemplateLinkText: { color: colors.accent, fontWeight: '700' },
+  saveTemplateCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 4,
+    gap: 10,
+  },
+  saveTemplateLabel: { color: colors.muted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  input: {
     color: colors.text,
+    backgroundColor: colors.cardStrong,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+  },
+  saveTemplateActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  saveTemplateCancel: { paddingVertical: 10, paddingHorizontal: 14 },
+  saveTemplateCancelText: { color: colors.muted, fontWeight: '700' },
+  saveTemplateConfirm: { backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16 },
+  saveTemplateConfirmText: { color: colors.accentInk, fontWeight: '800' },
+  disabled: { opacity: 0.6 },
+  actionBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    backgroundColor: colors.bgRaised,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    overflow: 'hidden',
-    fontVariant: ['tabular-nums'],
-  },
-  mealGroup: {
-    marginBottom: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 4,
-  },
-  mealGroupTitle: { fontSize: 12, fontWeight: '800', marginBottom: 4, color: colors.accent, textTransform: 'uppercase', letterSpacing: 1.2 },
-  entryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     paddingVertical: 12,
-    gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  entryMain: { flex: 1 },
-  entryName: { fontSize: 15, fontWeight: '700', color: colors.text },
-  entryMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  deleteText: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: '700',
-    backgroundColor: colors.dangerDim,
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    overflow: 'hidden',
-  },
-  actionsRow: { flexDirection: 'row', gap: 8, marginTop: 16, marginBottom: 24 },
-  actionButton: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    paddingVertical: 14,
     paddingHorizontal: 6,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
   },
-  actionButtonText: { color: colors.text, fontWeight: '700', fontSize: 13, textAlign: 'center' },
-  mealSlotRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  mealSlotButton: {
-    flexGrow: 1,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.cardStrong,
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-  },
-  mealSlotButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  mealSlotText: { fontSize: 13, fontWeight: '700', color: colors.text },
-  mealSlotTextActive: { color: colors.accentInk },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 18,
-    padding: 12,
-    alignSelf: 'flex-start',
-  },
-  logButton: { backgroundColor: colors.accent, borderRadius: 16, height: 54, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  logButtonText: { color: colors.accentInk, fontWeight: '800', fontSize: 15 },
-  cancelButton: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
-  cancelButtonText: { color: colors.muted, fontWeight: '700' },
+  actionButtonText: { color: colors.text, fontWeight: '700', fontSize: 13 },
 });

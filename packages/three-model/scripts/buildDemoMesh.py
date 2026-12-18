@@ -19,6 +19,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 FPS = 24
 REP_SECONDS = 3
+# Poses per rep that auditDemoClips.py measures; the clips themselves are keyed from every frame.
 REP_SAMPLES = 16
 # Triangle share kept from body-model.glb (the demo is drawn smaller and animated).
 KEEP = 0.42
@@ -224,7 +225,7 @@ def build_armature():
     for name in PROP_MESHES:
         bone = data.edit_bones.new(name.replace('-', '_'))
         bone.head, bone.tail = (0, 0, 0), (0, 0, 0.1)
-    # Deforms nothing: its position in each clip describes the framing (see write_pose).
+    # Deforms nothing: its position in each clip describes the framing (see pose_channels).
     bone = data.edit_bones.new('frame')
     bone.head = FRAMES['tall']
     bone.tail = bone.head + Vector((0, 0, 0.1))
@@ -652,9 +653,15 @@ def apply_leg(pose, side, ankle, foot_rotation, pole):
     hip = pose.head[thigh]
     knee, ankle_reached = solve_two_bone(hip, Vector(ankle), bone_length(thigh), bone_length(shin), pole)
     thigh_dir, shin_dir = knee - hip, ankle_reached - knee
-    hinge = thigh_dir.cross(shin_dir)
-    if hinge.length < 1e-4 or hinge.x < 0:  # a straight leg still hinges side to side
-        hinge = Vector((1, 0, 0))
+    # The knee hinges across the plane the pole bends it in. Taken from the pole and not
+    # from the bend itself, it stays put as the leg straightens: a straight leg has no bend
+    # to measure, and the old fallback to world x flipped the knee a quarter turn whenever
+    # a figure lying on its side straightened a leg.
+    # Same as the bend's own normal (thigh x shin) whenever the knee is bent.
+    axis = (ankle_reached - hip).normalized()
+    hinge = (pole - axis * pole.dot(axis)).cross(axis)
+    if hinge.length < 1e-4:  # a pole along the leg says nothing; hinge across the pelvis
+        hinge = pose.rotation['hips'] @ Vector((1, 0, 0))
     pose.place(thigh, rotation_between_frames(rest_dir(thigh), Vector((1, 0, 0)), thigh_dir, hinge))
     pose.place(shin, rotation_between_frames(rest_dir(shin), Vector((1, 0, 0)), shin_dir, hinge))
     pose.place(foot, foot_rotation)
@@ -3665,7 +3672,11 @@ def worlds_greatest(phase):
     right = shoulder_of(pose, '_r', trunk)
     on_floor = Vector((-0.3, -0.3, 0.07))
     pointing = right + Vector((-0.14, 0.02, WRIST_REACH * 0.97))
-    target = (right + Vector((-0.08, 0.05, -0.55))).lerp(on_floor, down).lerp(pointing, reach)
+    # The hand sweeps round the shoulder to the ceiling; a straight line from the floor would
+    # pass by the shoulder and fold the arm up as it went.
+    low = (right + Vector((-0.08, 0.05, -0.55))).lerp(on_floor, down) - right
+    high = pointing - right
+    target = right + low.normalized().slerp(high.normalized(), reach).normalized() * lerp(low.length, high.length, reach)
     apply_arm(pose, '_r', trunk, target, Vector((-0.2, 0.8, 0)), Vector((0, -1, 0)).lerp(Vector((0, 0, -1)), 1 - reach).normalized(),
               hand_dir=Vector((0, -1, 0)).lerp(UP, reach).normalized(), curl=lerp(2, 8, reach))
     return pose
@@ -4836,7 +4847,7 @@ CLIPS = {
     'rear_raise_prone': (rows(prone_high_bench, arm_out(HANGING_DOWN, 12), REAR_RAISED, NEUTRAL, REAR_RAISE_POLE, end_palm=PALM_DOWN, prop='prop_dumbbell', drawn=(-6, 14), arc=True), 'standing', BACK_TURN),
     'rear_raise_prone_one_arm': (rows(prone_high_bench, arm_out(HANGING_DOWN, 12), REAR_RAISED, NEUTRAL, REAR_RAISE_POLE, end_palm=PALM_DOWN, prop='prop_dumbbell', drawn=(-6, 14), arc=True, arms=FLAT_ONLY_LEFT, rest=hang_at_side), 'standing', LEFT_ARM_TURN),
     'reverse_fly_incline': (rows(prone_incline, arm_out(HANGING_DOWN, 12), REAR_RAISED, NEUTRAL, REAR_RAISE_POLE, end_palm=PALM_DOWN, prop='prop_dumbbell', drawn=(-6, 14), arc=True), 'bench', BACK_TURN),
-    'reverse_fly_incline_rotate': (rows(prone_incline, arm_out(HANGING_DOWN, 12), REAR_RAISED, PALM_DOWN, REAR_RAISE_POLE, end_palm=NEUTRAL, prop='prop_dumbbell', drawn=(-6, 14), arc=True), 'bench', BACK_TURN),
+    'reverse_fly_incline_rotate': (rows(prone_incline, arm_out(HANGING_DOWN, 12), REAR_RAISED, OVERHAND_HANGING, REAR_RAISE_POLE, end_palm=NEUTRAL, prop='prop_dumbbell', drawn=(-6, 14), arc=True), 'bench', BACK_TURN),
     'reverse_fly_seated': (rows(seated(), arm_out((0.03, -1, -0.02), 10), arm_out((1, 0.12, -0.02), 10), NEUTRAL, (0.5, 0.65, 0.5), drawn=(-6, 16), arc=True), 'bench', BACK_TURN),
     'reverse_fly_standing': (rows(standing(), arm_out((0.03, -1, -0.02), 10), arm_out((1, 0.12, -0.02), 10), NEUTRAL, (0.5, 0.65, 0.5), drawn=(-6, 16), arc=True), 'standing', BACK_TURN),
     'reverse_fly_crossed': (rows(standing(), arm_out((-0.28, -0.85, 0.32), 10), arm_out((1, 0.12, 0.1), 10), NEUTRAL, (0.5, 0.65, 0.5), drawn=(-6, 16), arc=True), 'standing', BACK_TURN),
@@ -5926,18 +5937,28 @@ def spell_caster(pose, side, sign, trunk):
     held(pose, f'prop_dumbbell{side}', fore_dir, reached, palm)
 
 
+# Where each hand holds the kettlebell's handle as they meet between the legs, either side of its middle.
+BELL_HANDOVER_HALF = 0.035
+# The kettlebell hangs from the handle, which runs front to back between the two palms.
+BELL_HANGING = Matrix(((0, 1, 0), (0, 0, -1), (-1, 0, 0))).transposed().to_quaternion()
+
+
 def bell_between_legs(pose, side, sign, trunk):
-    """The hands take turns passing the kettlebell through the legs: the rep is one pass each way."""
-    active = (pose.phase < 0.5) == (sign > 0)
-    t = ease(2 * pose.phase) if active else 0.0
-    shoulder = shoulder_of(pose, side, trunk)
-    if active:
-        target = Vector((lerp(sign * 0.3, 0.0, t), lerp(-0.12, 0.02, t), lerp(0.6, 0.62, t)))
-        palm = Vector((-sign, 0, 0))
-        fore_dir, reached = apply_arm(pose, side, trunk, target, Vector((sign, 0.2, 0.2)), palm)
-        held(pose, 'prop_hanging_kettlebell_l', fore_dir, reached, palm)
-    else:
-        apply_arm(pose, side, trunk, shoulder + Vector((sign * 0.08, -0.03, -WRIST_REACH * 0.95)), Vector((sign, 0.2, 0.2)), Vector((-sign, 0, 0)), hand_dir=Vector((0, 0, -1)), curl=25)
+    """The hands pass the kettlebell between the legs, in a W: the clip is one pass each way.
+
+    Both hands swing together from beside their own leg to meet between the legs and back,
+    twice. The left hand carries it in, the right takes it there and out to its side, brings
+    it back, and hands it to the left to carry home, so it never jumps from hand to hand.
+    """
+    meeting = ease(2 * pose.phase)
+    carrier = '_r' if 0.25 <= pose.phase < 0.75 else '_l'
+    target = Vector((lerp(sign * 0.3, sign * BELL_HANDOVER_HALF, meeting), lerp(-0.12, 0.02, meeting), lerp(0.6, 0.62, meeting)))
+    # The free hand opens as it leaves the bell and closes again as it comes to take it.
+    curl = FULL_GRIP_CURL if side == carrier else lerp(30, FULL_GRIP_CURL, meeting)
+    _, reached = apply_arm(pose, side, trunk, target, Vector((sign, 0.2, 0.2)), Vector((-sign, 0, 0)), curl=curl)
+    if side == carrier:
+        # From the carrying hand towards the handle's middle, where both hands hold it at the handover.
+        pose.props['prop_hanging_kettlebell_l'] = (reached + Vector((-sign * BELL_HANDOVER_HALF * meeting, 0, 0)), BELL_HANGING)
 
 
 def cable_ankle_strap(pulley):
@@ -6397,49 +6418,65 @@ def clip_frames(name):
     return FPS * REP_SECONDS * REPS_LONG.get(name, 1)
 
 
-def write_pose(armature, pose, frame, framing, view, every_prop):
-    """Keys one sample. Clips are authored facing -y and turned by `view` degrees here.
+# How far playback may stray from the computed motion between two keys: a bone's turn
+# relative to its parent (degrees), and a position or stretch (metres, or a share of length).
+KEY_TOLERANCE_DEGREES = 0.5
+KEY_TOLERANCE_LENGTH = 0.002
 
-    The `frame` bone's position tells the scene what to keep in view: x and y
-    are half the width and height, z the height of the centre.
+
+def pose_channels(armature, pose, framing, view):
+    """One pose's local bone values, as (bone, property) -> value. Clips are authored facing -y and turned by `view` degrees here.
+
+    Props the pose does not use are left out. The `frame` bone's position tells the scene
+    what to keep in view: x and y are half the width and height, z the height of the centre.
     """
     bones = armature.data.bones
     turn = rot_z(view)
+    channels = {}
     for name, rotation in pose.rotation.items():
-        pose_bone = armature.pose.bones[name]
         rest = bones[name].matrix_local.to_quaternion()
         parent = REST[name][2]
         parent_rotation = pose.rotation[parent] if parent else turn.inverted()
-        pose_bone.rotation_mode = 'QUATERNION'
-        pose_bone.rotation_quaternion = rest.inverted() @ parent_rotation.inverted() @ rotation @ rest
-        pose_bone.keyframe_insert('rotation_quaternion', frame=frame)
-    root = armature.pose.bones['hips']
+        channels[(name, 'rotation_quaternion')] = rest.inverted() @ parent_rotation.inverted() @ rotation @ rest
     root_rest = bones['hips'].matrix_local
-    root.location = root_rest.to_quaternion().inverted() @ (turn @ pose.head['hips'] - root_rest.translation)
-    root.keyframe_insert('location', frame=frame)
-    for mesh_name in PROP_MESHES:
-        name = mesh_name.replace('-', '_')
-        used = name in pose.props
-        if not used and not every_prop:
-            continue
-        prop = armature.pose.bones[name]
+    channels[('hips', 'location')] = root_rest.to_quaternion().inverted() @ (turn @ pose.head['hips'] - root_rest.translation)
+    for name, (position, rotation) in pose.props.items():
         prop_rest = bones[name].matrix_local
-        # A prop this clip does not use shrinks away, wherever it is.
-        prop.scale = (pose.prop_stretch.get(name, 1), 1, 1) if used else (HIDDEN_SCALE, HIDDEN_SCALE, HIDDEN_SCALE)
-        prop.keyframe_insert('scale', frame=frame)
-        if not used:
-            continue
-        position, rotation = pose.props[name]
         rest = prop_rest.to_quaternion()
-        prop.rotation_mode = 'QUATERNION'
-        prop.location = rest.inverted() @ (turn @ position - prop_rest.translation)
-        prop.rotation_quaternion = rest.inverted() @ turn @ rotation @ rest
-        prop.keyframe_insert('location', frame=frame)
-        prop.keyframe_insert('rotation_quaternion', frame=frame)
-    frame_bone = armature.pose.bones['frame']
+        channels[(name, 'scale')] = Vector((pose.prop_stretch.get(name, 1), 1, 1))
+        channels[(name, 'location')] = rest.inverted() @ (turn @ position - prop_rest.translation)
+        channels[(name, 'rotation_quaternion')] = rest.inverted() @ turn @ rotation @ rest
     frame_rest = bones['frame'].matrix_local
-    frame_bone.location = frame_rest.to_quaternion().inverted() @ (Vector(FRAMES[framing]) - frame_rest.translation)
-    frame_bone.keyframe_insert('location', frame=frame)
+    channels[('frame', 'location')] = frame_rest.to_quaternion().inverted() @ (Vector(FRAMES[framing]) - frame_rest.translation)
+    return channels
+
+
+def key_frames(values):
+    """The fewest frames to key so that straight lines between them stay within tolerance of every frame.
+
+    Splits the worst span first (Douglas-Peucker). Quaternions are compared by the angle
+    between them, as glTF players slerp between keys; vectors by distance.
+    """
+    if isinstance(values[0], Quaternion):
+        def error(a, b, t, actual):
+            turn = math.degrees(a.slerp(b, t).rotation_difference(actual).angle)
+            return min(turn, 360 - turn) / KEY_TOLERANCE_DEGREES
+    else:
+        def error(a, b, t, actual):
+            return (a.lerp(b, t) - actual).length / KEY_TOLERANCE_LENGTH
+    last = len(values) - 1
+    keys, spans = {0, last}, [(0, last)]
+    while spans:
+        start, end = spans.pop()
+        worst, at = 1.0, None
+        for i in range(start + 1, end):
+            off = error(values[start], values[end], (i - start) / (end - start), values[i])
+            if off > worst:
+                worst, at = off, i
+        if at is not None:
+            keys.add(at)
+            spans += [(start, at), (at, end)]
+    return sorted(keys)
 
 
 def straighten_keys(action):
@@ -6458,11 +6495,42 @@ def add_clips(armature):
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         armature.animation_data.action = action
-        reps = REPS_LONG.get(name, 1)
-        frames, samples = clip_frames(name), REP_SAMPLES * reps
-        for sample in range(samples + 1):
-            write_pose(armature, pose_at(sample / samples), 1 + round(sample * frames / samples), framing,
-                       view, sample in (0, samples))
+        # Every frame is computed and only the keys the motion needs are kept: a still bone
+        # gets two, a fast swing one per frame. Keying a fixed few samples per rep instead made
+        # every movement jerk at each key and cut the corners of fast ones, so that a limb
+        # turning far between two keys could flip the other way round.
+        frames = clip_frames(name)
+        per_frame = [pose_channels(armature, pose_at(frame / frames), framing, view) for frame in range(frames + 1)]
+        series = {}
+        for channel in {channel for channels in per_frame for channel in channels}:
+            values = [channels.get(channel) for channels in per_frame]
+            # A prop used for only part of the clip shrinks away for the rest, staying where it was last seen.
+            if channel[1] == 'scale':
+                values = [Vector((HIDDEN_SCALE,) * 3) if value is None else value for value in values]
+            else:
+                for order in (range(len(values)), reversed(range(len(values)))):
+                    seen = None
+                    for i in order:
+                        if values[i] is None:
+                            values[i] = seen
+                        seen = values[i]
+            if isinstance(values[0], Quaternion):
+                # q and -q are the same turn; keep neighbours on the same side so no key turns the long way round.
+                for i in range(1, len(values)):
+                    if values[i].dot(values[i - 1]) < 0:
+                        values[i] = -values[i]
+            series[channel] = values
+        # Props this clip does not use shrink away, wherever they are.
+        for mesh_name in PROP_MESHES:
+            prop = mesh_name.replace('-', '_')
+            if (prop, 'scale') not in series:
+                series[(prop, 'scale')] = [Vector((HIDDEN_SCALE,) * 3)] * (frames + 1)
+        for (bone, path), values in series.items():
+            pose_bone = armature.pose.bones[bone]
+            pose_bone.rotation_mode = 'QUATERNION'
+            for frame in key_frames(values):
+                setattr(pose_bone, path, values[frame])
+                pose_bone.keyframe_insert(path, frame=1 + frame)
         straighten_keys(action)
     print(f'{len(CLIPS)} clips')
 

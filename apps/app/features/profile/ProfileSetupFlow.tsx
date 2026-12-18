@@ -9,7 +9,7 @@ import {
   validateProfileInput,
 } from 'core';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import DisclaimerScreen from '../legal/DisclaimerScreen';
 import EquipmentChecklist from './EquipmentChecklist';
@@ -162,7 +162,12 @@ export default function ProfileSetupFlow({
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+    >
       <OnboardingProgressIndicator
         step={step + 1}
         total={STEP_LABELS.length}
@@ -289,12 +294,13 @@ export default function ProfileSetupFlow({
           </Pressable>
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: colors.bg },
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 16, paddingBottom: 40 },
   muted: { color: colors.muted },
   label: { fontSize: 12, fontWeight: '800', marginBottom: 8, marginTop: 18, color: colors.muted, textTransform: 'uppercase', letterSpacing: 1 },
   input: {

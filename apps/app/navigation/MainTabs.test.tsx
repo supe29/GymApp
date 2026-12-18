@@ -25,6 +25,7 @@ jest.mock('api-client', () => ({
   getWorkoutSessionHistory: jest.fn(),
   getCurrentNutritionTargets: jest.fn(),
   getFoodLogEntriesForDate: jest.fn(),
+  getActiveMealPlan: jest.fn(),
   getPersonalRecordsForUser: jest.fn(),
   getPendingProgressionSuggestions: jest.fn(),
   updateProgressionSuggestionStatus: jest.fn(),
@@ -63,6 +64,7 @@ beforeEach(() => {
   mockedApiClient.getWorkoutSessionHistory.mockResolvedValue({ data: [], error: null });
   mockedApiClient.getCurrentNutritionTargets.mockResolvedValue({ data: null, error: null });
   mockedApiClient.getFoodLogEntriesForDate.mockResolvedValue({ data: [], error: null });
+  mockedApiClient.getActiveMealPlan.mockResolvedValue({ data: null, error: null });
   mockedApiClient.getPersonalRecordsForUser.mockResolvedValue({ data: [], error: null });
   mockedApiClient.getPendingProgressionSuggestions.mockResolvedValue({ data: [], error: null });
   mockedApiClient.getProfile.mockResolvedValue({

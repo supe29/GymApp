@@ -27,7 +27,7 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 ### 1.3 Nutrition Plan Generation
 - FR-3.1: On profile completion, the system must generate daily calorie and macronutrient (protein/carbs/fat) targets, computed deterministically from the user's profile and goal.
 - FR-3.2: Generated calorie targets must never fall below a defined safe minimum threshold (see Safety Requirements, SR-1).
-- FR-3.3: The system must not generate specific meals or recipes — only daily numeric targets.
+- FR-3.3: Daily numeric targets are the only required nutrition output. The system must not generate recipes, or meals invented per user. Fixed, curated starter meal plans are allowed (FR-7.6), but only if they are built from Food Items in the food database and their portions are scaled by deterministic rules (FR-7.7, AI-1–AI-4). *(Amended 2026-12-14; previously "no specific meals or recipes".)*
 
 ### 1.4 3D Muscle Model
 - FR-4.1: The app must render an interactive 3D human body model with distinct, selectable regions corresponding to major muscle groups.
@@ -54,6 +54,10 @@ Derived from `intent.md`. This document specifies *what* the V1 product must do 
 - FR-7.2: Each food entry must record calories and macros for the logged portion, attributed to a specific day and meal (breakfast/lunch/dinner/snack).
 - FR-7.3: The app must display running daily totals against the user's calorie/macro targets.
 - FR-7.4: If a scanned barcode is not found in the data source, the user must be able to fall back to manual search or manual entry.
+- FR-7.5: A user must be able to save the meals logged on a day as their own meal template, and follow it on every day of the week.
+- FR-7.6: A user must be able to browse curated starter meal plans, filtered by plan style (lean for fat loss, balanced for strength and general fitness, mass for muscle gain) and cuisine (Indian veg, Indian non-veg, Western), and choose one to follow.
+- FR-7.7: When a user follows a curated plan, its portions must be scaled to the user's current calorie target by one deterministic factor, so the plan's daily calories are within ±5% of the target. A user's own template is followed with its portions as saved. The factor is stored with the plan the user follows, so later target changes do not rewrite past days.
+- FR-7.8: While a plan is followed, the diary must show today's planned meals and let the user log a whole meal slot with one tap, or change the portion or swap the food first. Planned meals are never logged automatically.
 
 ### 1.8 Progress Tracking
 - FR-8.1: A user must be able to log body weight entries over time and view them as a trend chart.
@@ -153,6 +157,12 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
 2. System prompts: "This affects your plan — regenerate now?"
 3. If accepted, system regenerates workout plan and/or nutrition targets and shows a summary of what changed.
 
+### 2.8 Follow a Meal Plan
+1. From the diary, the user opens Meal plans and filters starter plans by style and cuisine, or picks one of their own templates (a template is saved from any logged day).
+2. Each plan shows its daily calories and macros already scaled to the user's targets (FR-7.7); the user chooses "Follow this plan".
+3. Each day, the diary's "Today's plan" card lists the planned meals. The user logs a slot with one tap, or changes the portion or swaps the food first (FR-7.8).
+4. The user can stop following the plan at any time; logged days are unchanged.
+
 ---
 
 ## 3. Non-Functional Requirements
@@ -186,7 +196,9 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
 - **Personal Record**: per exercise, the best logged performance to date (and its history), derived from Set Logs.
 - **Nutrition Target**: daily calorie/macro targets tied to a profile state (recalculated when the profile changes).
 - **Food Item**: a food/product with calorie and macro values per unit portion, sourced from an external dataset or user-created.
-- **Food Log Entry**: a Food Item, portion, meal slot, and day, linked to a user.
+- **Food Log Entry**: a Food Item, portion, meal slot, and day, linked to a user; optionally linked to the Meal Template Item it was logged from (FR-7.8).
+- **Meal Template** (FR-7.5/FR-7.6): a named list of Meal Template Items (Food Item, base portion, meal slot, and optionally a weekday); either curated (shared, read-only) or created by one user (private).
+- **Active Meal Plan** (FR-7.7): the template a user is following, its scale factor, and the dates it was followed.
 - **Weight Entry**: a user's logged body weight at a point in time.
 - **Campaign State** (FR-10): whether the Campaign is on, the equipped companion and the boss result; building stages, chapter progress and resource balances are derived from the ledger.
 - **Resource Ledger Entry** (FR-10): one award, reversal or spend of a resource, linked to the session, rest day, food day, PR or battle that caused it.
@@ -202,6 +214,7 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
 - DR-5: Editing a profile field that feeds nutrition/workout generation must version or timestamp the resulting targets/plan so historical logs remain attributable to the plan that was active when they were logged.
 - DR-6: Chosen training weekdays are part of the user's profile and are cleared when the number of training days per week changes. Missed-session choices (skip, move to a date, merge into another session) are user-owned records tied to the plan version and week they were made in, and are removed with the account (DR-4).
 - DR-7: The resource ledger (FR-10) is append-only. Each award records the source log and the plan/target version active when it was logged (DR-5), so balances can be recomputed from logs alone. Editing or deleting a log reverses its awards with a new ledger entry rather than editing the old one. The same source (session, day, PR, battle) can be awarded each resource only once, enforced by a unique key. Game data is user-scoped (DR-3, RLS) and removed with the account (DR-4).
+- DR-8: Meal templates are versioned like plans (DR-5): editing a template inserts a new version instead of changing the old one, and each Food Log Entry logged from a plan keeps pointing at the template item it came from. Curated templates are read-only to every user. User templates and active meal plans are private to the user (DR-3, RLS) and removed with the account (DR-4).
 - DR-9: The avatar world (FR-11) adds no database tables. Its baseline (weight and date) and the weight-change visuals setting are stored on the device only, keyed by user id, and are removed when the account is deleted (PR-4). Every other input is read from the existing weight, food and session logs.
 
 ---
@@ -225,6 +238,12 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
   - dragging sideways turns the view and tapping a building opens it;
   - a building rises when its stage goes up.
   Under reduced motion, or if 3D can't start, the painted kingdom banner is shown instead. The realm cards remain the screen-reader path to every building (NFR-5).
+- UX-13: The food diary shows:
+  - calories as a ring (eaten vs. target, with what is left);
+  - protein, carbs and fat as progress bars;
+  - a card for every meal slot, even when it is empty, with an add button that opens search for that slot;
+  - a "Today's plan" card while a meal plan is followed, with one-tap logging and a tick on each slot already logged.
+  Progress values are also given as text, so screen readers get them (NFR-5).
 - UX-14: The avatar world never takes touches; every control on a tab works exactly as it does without the world. It is decorative and hidden from screen readers: everything it reflects is also shown as text elsewhere (weight trend, diary, history). Under reduced motion the camera cuts to the zone instead of easing, and the avatar plays Idle.
 
 ---
@@ -343,6 +362,12 @@ An animated 3D avatar in a small low-poly world shown behind the main tabs. Each
   - after an upgrade, the building rises when the user returns;
   - with reduced motion on, the painted banner is shown instead and every building is still reachable from the realm cards.
 
+**Meal Plans**
+- AC-34: Given a user has logged breakfast and lunch today, when they save today as a template and follow it, then tomorrow's diary shows the same foods and portions as planned meals.
+- AC-35: Given targets of 2000 kcal and a curated plan of any style and cuisine, when the user follows it, then the scaled plan's daily calories are within ±5% of 2000 kcal.
+- AC-36: Given a user filters starter plans by "Indian veg", then every plan shown has the Indian veg cuisine and contains no meat, fish or egg Food Item.
+- AC-37: Given a followed plan, when the user taps "Log" on the breakfast slot, then one Food Log Entry per planned breakfast food is added with the scaled portion and linked to its template item, the totals update, and the slot shows a tick. Nothing is logged without that tap.
+
 **Avatar World (FR-11, NFR-9, UX-14, SR-8)**
 - AC-38: Given a signed-in user on Dashboard, when they switch to Plan and back, then:
   - the world is created only once;
@@ -393,6 +418,9 @@ Surfaced by the gamification proposal (FR-10):
 - ~~OQ-15: Game theme and story (e.g. rebuild a city, hero RPG, space colony). The mechanics in FR-10 do not depend on it; it decides names, art and chapter text.~~ **Resolved 2026-11-14**: the *Kingdom Reborn* fantasy RPG, shipped as the **Campaign**. See `/docs/decisions/OQ-15-16-campaign.md`.
 - ~~OQ-16: Whether gamification ships in V1 or after it. `intent.md` does not list it and asks for scope discipline on the core loop, so if approved, `intent.md` must be updated to include it.~~ **Resolved 2026-11-14**: approved for V1 as an opt-in layer; `intent.md` In Scope updated. See `/docs/decisions/OQ-15-16-campaign.md`.
 - OQ-17: Content for Campaign chapters 2–4 (Secrets of the Forest, Wrath of the Fire Titan, The Sky Citadel), their bosses, and the world map beyond Chapter 1. Deferred; V1 shows them as locked.
+
+Surfaced by meal plans (FR-7.5–FR-7.8):
+- OQ-18: Whether curated starter meal plans (FR-7.6) need a review by a dietitian, and an in-app "not medical advice" note, before public release. Until it is resolved, curated plans ship with that note and use only whole foods from the USDA data.
 
 Surfaced by the avatar world (FR-11):
 - OQ-19: Final avatar and world assets: the base body source (MPFB/MakeHuman or Ready Player Me), the Mixamo rig and clips, and the Blender-made world. Each needs a Phase 0.5-style licensing go/no-go before it replaces the code-built placeholders. This does not block building FR-11 against the placeholders.

@@ -53,7 +53,8 @@ source = Path(args.source or BUILD_SCRIPT).read_text(encoding='utf8')
 build = {'__name__': 'auditDemoClips'}
 exec(compile(source[:source.rindex('\nmain()')], str(BUILD_SCRIPT), 'exec'), build)
 CLIPS, REST, REPS_LONG, REP_SAMPLES = (build[name] for name in ('CLIPS', 'REST', 'REPS_LONG', 'REP_SAMPLES'))
-CYCLE_SECONDS, DIGIT_BONES, GRIP_ALONG = (build[name] for name in ('CYCLE_SECONDS', 'DIGIT_BONES', 'GRIP_ALONG'))
+DIGIT_BONES, GRIP_ALONG = (build[name] for name in ('DIGIT_BONES', 'GRIP_ALONG'))
+clip_frames = build['clip_frames']
 
 # Props that bear the body, and how far from one it may be (metres, for the capsules in BODY_CAPSULES).
 # Held or thrown props are left out, as are racks, which hold the bar and not the body.
@@ -297,7 +298,7 @@ def correlation(xs, ys):
     return sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / spread if spread > 1e-9 else 0.0
 
 
-def flags_for(poses, measures, is_cycle, limb_gaps):
+def flags_for(poses, measures, played, limb_gaps):
     flags = {}
 
     def flag(kind, subject, value, threshold):
@@ -308,8 +309,8 @@ def flags_for(poses, measures, is_cycle, limb_gaps):
         return max(m[key] for m in measures)
 
     flag('loop_gap', '', rotation_jump(poses[0], poses[-1]), 3)
-    if not is_cycle:
-        flag('pop', '', max(rotation_jump(a, b) for a, b in zip(poses, poses[1:])), 45)
+    # A bone turning this far within one frame (1/24 s) snaps rather than moves.
+    flag('pop', '', max(rotation_jump(a, b) for a, b in zip(played, played[1:])), 45)
     flag('below_floor', '', -min(m['lowest'] for m in measures), 0.01)
     flag('prop_below_floor', '', -min(prop_lowest(pose) for pose in poses), 0.02)
     flag('hand_off_bar', '', max((gap for gap in map(bar_gap, poses) if gap is not None), default=0.0), 0.02)
@@ -429,11 +430,13 @@ if missing:
 
 found, failures, metrics = {}, [], {}
 for name in names:
+    # Every frame, as the clip is keyed from them, to catch a bone that snaps between samples.
+    played = [CLIPS[name][0](frame / clip_frames(name)) for frame in range(clip_frames(name) + 1)]
     limb_gaps.clear()
     samples = REP_SAMPLES * REPS_LONG.get(name, 1)
     poses = [CLIPS[name][0](i / samples) for i in range(samples + 1)]
     measures = [measure(pose) for pose in poses]
-    for (kind, subject), value in flags_for(poses, measures, name in CYCLE_SECONDS, limb_gaps).items():
+    for (kind, subject), value in flags_for(poses, measures, played, limb_gaps).items():
         found[(name, kind, subject)] = value
     failures += expectation_failures(name, measures)
     if args.metrics:

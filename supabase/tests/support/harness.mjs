@@ -78,6 +78,13 @@ export async function applyFoodSeeds(db) {
   }
 }
 
+const MEAL_TEMPLATE_SEED_PATH = path.resolve(__dirname, '../../seed/meal_templates_seed.sql');
+
+/** Applies the curated meal-plan seed (Phase 17); call after applyFoodSeeds. */
+export async function applyMealTemplateSeed(db) {
+  await db.exec(readFileSync(MEAL_TEMPLATE_SEED_PATH, 'utf8'));
+}
+
 /** Runs `sql` as the bootstrapping superuser role, which bypasses RLS — for test setup/assertions, not for the behavior under test. */
 export async function asSuperuser(db, sql, params = []) {
   await db.query('reset role');

@@ -133,6 +133,7 @@ describe('getFoodLogEntriesForDate (FR-7.3)', () => {
         portionDescription: '1 medium',
         logDate: '2026-10-28',
         loggedAt: '2026-10-28T08:00:00Z',
+        mealTemplateItemId: null,
       },
     ]);
   });

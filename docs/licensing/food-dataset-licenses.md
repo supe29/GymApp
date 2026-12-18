@@ -47,6 +47,12 @@ Barcode/packaged-product data is **not** covered by this record (see
   suffix is stripped. Names are otherwise USDA's own.
 - Row ids are deterministic (UUID v5 of the USDA `fdc_id`), so re-importing
   updates rows in place and never orphans users' logged entries.
+- Curated starter meal plans (Phase 17, FR-7.6) reuse these USDA rows
+  only. `data/food/source/meal_templates.json` lists plain foods and gram
+  amounts by `fdc_id`, and `npm run content:build-meal-templates` turns
+  them into `supabase/seed/meal_templates_seed.sql`. They add no new food
+  data and no new source, so no separate licensing review is needed. The
+  plan names and descriptions are the project's own text.
 
 ## Out of scope: barcodes / packaged products
 

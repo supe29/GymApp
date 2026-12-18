@@ -25,6 +25,7 @@ People who want to train and manage their diet toward a specific goal (fat loss,
 - Workout logging (sets/reps/weight), freeform or attached to a planned session.
 - Automatic, rule-based progressive overload suggestions based on logged workout performance.
 - Food logging against nutrition targets, including barcode scanning for packaged foods.
+- Optional meal plans to follow week after week: the user can save a day of meals as their own template, or pick a starter plan for their goal (Indian veg, Indian non-veg or Western dishes). Starter plans are built only from foods in the food database, and their portions are scaled to the user's targets by deterministic rules, never by an AI model. The user still confirms every logged meal.
 - Progress tracking: weight trend over time, automatically-derived strength PRs, and a per-day body view. The body view shows on the 3D model how much of each muscle's planned work for that day has been done, and what is left.
 - Avatar world (visual layer): an animated 3D avatar in a small world behind the main tabs. Each tab has its own zone and activity, and the avatar's body shape slowly follows the user's logged weight, food and workouts. It never changes any number in the app, and weight-change visuals can be turned off.
 - Account creation and sign-in (email/password and social login).
@@ -33,7 +34,7 @@ People who want to train and manage their diet toward a specific goal (fat loss,
 
 ## Out of Scope (V1)
 - AI/LLM-generated workout or nutrition plans — the actual plan numbers come from deterministic rules/formulas, not a model. An LLM-based coaching/chat layer may be added later strictly as an assistive layer on top, not as the source of plan numbers.
-- Prescriptive meal plans or recipes — V1 only sets nutrition targets for the user to log against.
+- Recipes (cooking steps) and meal plans that change themselves. Starter meal plans (see In Scope) are a fixed list of foods and portions, scaled to the user's targets; they are not generated per user and never override what the user logs.
 - Muscle-recovery visualization on the 3D model (fatigue/readiness modelling across days). V1 does show a per-day "done vs planned" muscle heatmap (see Progress tracking below), but nothing that models recovery.
 - Body measurements and progress photos — only weight trend and PRs are tracked in V1.
 - Push notifications and reminders of any kind.

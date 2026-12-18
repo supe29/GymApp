@@ -60,7 +60,7 @@ after(async () => {
 // ---------------------------------------------------------------------
 
 describe('migration apply', () => {
-  test('all 15 migrations apply in order and produce the expected schema', async () => {
+  test('all 16 migrations apply in order and produce the expected schema', async () => {
     const { rows } = await asSuperuser(
       db,
       `select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
@@ -88,6 +88,9 @@ describe('migration apply', () => {
       'schedule_adjustments',
       'campaign_state',
       'campaign_ledger',
+      'meal_templates',
+      'meal_template_items',
+      'user_meal_plans',
     ]) {
       assert.ok(tables.includes(expected), `expected table ${expected} to exist`);
     }
@@ -131,7 +134,7 @@ describe('migration apply', () => {
       second.db,
       `select count(*)::int as n from information_schema.tables where table_schema = 'public'`,
     );
-    assert.equal(second.applied.length, 15);
+    assert.equal(second.applied.length, 16);
     assert.ok(rows[0].n >= 18);
     await second.db.close();
   });
@@ -1340,6 +1343,186 @@ describe('FR-10/DR-7/SR-7: campaign ledger', () => {
 // Phase 12 / AC-13: account-deletion completeness
 // ---------------------------------------------------------------------
 
+describe('FR-7.5–FR-7.8/DR-8: meal templates and followed plans', () => {
+  async function food() {
+    const res = await asSuperuser(
+      db,
+      `insert into public.food_items (name, portion_description, calories_per_portion, protein_g_per_portion, carbs_g_per_portion, fat_g_per_portion, source)
+       values ('Template Rice', '100g', 130, 2.7, 28.2, 0.3, 'external') returning id`,
+    );
+    return res.rows[0].id;
+  }
+
+  async function curatedTemplate() {
+    const t = await asSuperuser(
+      db,
+      `insert into public.meal_templates (source, name, style, cuisine) values ('curated', 'Curated Test', 'balanced', 'western') returning id`,
+    );
+    const item = await asSuperuser(
+      db,
+      `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'lunch', 1.5) returning id`,
+      [t.rows[0].id, await food()],
+    );
+    return { templateId: t.rows[0].id, itemId: item.rows[0].id };
+  }
+
+  async function userTemplate(owner) {
+    const t = await asUser(
+      db,
+      owner,
+      `insert into public.meal_templates (source, owner_user_id, name) values ('user', $1, 'My Week') returning id`,
+      [owner],
+    );
+    const item = await asUser(
+      db,
+      owner,
+      `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'breakfast', 1) returning id`,
+      [t.rows[0].id, await food()],
+    );
+    return { templateId: t.rows[0].id, itemId: item.rows[0].id };
+  }
+
+  async function denied(userId, sql, params) {
+    try {
+      const res = await asUser(db, userId, sql, params);
+      return res.affectedRows === 0 || res.rowCount === 0;
+    } catch {
+      return true;
+    }
+  }
+
+  test('curated templates and items are readable by every user and writable by none', async () => {
+    const { templateId, itemId } = await curatedTemplate();
+    for (const user of [userA, userB]) {
+      const t = await asUser(db, user, 'select 1 from public.meal_templates where id = $1', [templateId]);
+      const i = await asUser(db, user, 'select 1 from public.meal_template_items where id = $1', [itemId]);
+      assert.equal(t.rows.length, 1);
+      assert.equal(i.rows.length, 1);
+    }
+    assert.ok(await denied(userA, `update public.meal_templates set name = 'Hacked' where id = $1`, [templateId]));
+    assert.ok(await denied(userA, 'delete from public.meal_templates where id = $1', [templateId]));
+    assert.ok(await denied(userA, 'update public.meal_template_items set base_portion_quantity = 9 where id = $1', [itemId]));
+    assert.ok(await denied(userA, 'delete from public.meal_template_items where id = $1', [itemId]));
+    assert.ok(
+      await denied(userA, `insert into public.meal_templates (source, name, style, cuisine) values ('curated', 'Fake', 'lean', 'western')`, []),
+      'users must not create curated templates',
+    );
+    assert.ok(
+      await denied(
+        userA,
+        `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'snack', 1)`,
+        [templateId, await food()],
+      ),
+      'users must not add items to curated templates',
+    );
+  });
+
+  test("user B cannot read, change or delete user A's template, items or followed plan", async () => {
+    const { templateId, itemId } = await userTemplate(userA);
+    const plan = await asUser(
+      db,
+      userA,
+      `insert into public.user_meal_plans (user_id, meal_template_id, scale_factor, started_on) values ($1, $2, 1, current_date) returning id`,
+      [userA, templateId],
+    );
+    const planId = plan.rows[0].id;
+
+    assert.equal((await asUser(db, userB, 'select 1 from public.meal_templates where id = $1', [templateId])).rows.length, 0);
+    assert.equal((await asUser(db, userB, 'select 1 from public.meal_template_items where id = $1', [itemId])).rows.length, 0);
+    assert.equal((await asUser(db, userB, 'select 1 from public.user_meal_plans where id = $1', [planId])).rows.length, 0);
+
+    assert.ok(await denied(userB, `update public.meal_templates set name = 'Mine' where id = $1`, [templateId]));
+    assert.ok(await denied(userB, 'delete from public.meal_templates where id = $1', [templateId]));
+    assert.ok(await denied(userB, 'update public.meal_template_items set base_portion_quantity = 5 where id = $1', [itemId]));
+    assert.ok(await denied(userB, 'delete from public.meal_template_items where id = $1', [itemId]));
+    assert.ok(await denied(userB, 'update public.user_meal_plans set ended_on = current_date where id = $1', [planId]));
+    assert.ok(await denied(userB, 'delete from public.user_meal_plans where id = $1', [planId]));
+    assert.ok(
+      await denied(
+        userB,
+        `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'snack', 1)`,
+        [templateId, await food()],
+      ),
+      "user B must not add items to user A's template",
+    );
+    assert.ok(
+      await denied(
+        userB,
+        `insert into public.user_meal_plans (user_id, meal_template_id, started_on) values ($1, $2, current_date)`,
+        [userB, templateId],
+      ),
+      "user B must not follow user A's private template",
+    );
+    const privateFood = await asUser(
+      db,
+      userA,
+      `insert into public.food_items (name, portion_description, calories_per_portion, protein_g_per_portion, carbs_g_per_portion, fat_g_per_portion, source, created_by_user_id)
+       values ('A Secret Shake', '1 scoop', 120, 25, 3, 1, 'user_created', $1) returning id`,
+      [userA],
+    );
+    const { templateId: bTemplate } = await userTemplate(userB);
+    assert.ok(
+      await denied(
+        userB,
+        `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'snack', 1)`,
+        [bTemplate, privateFood.rows[0].id],
+      ),
+      "user B must not plan user A's private custom food",
+    );
+
+    assert.equal((await asUser(db, userA, 'select 1 from public.meal_templates where id = $1', [templateId])).rows.length, 1);
+    await asUser(db, userA, 'update public.user_meal_plans set ended_on = current_date where id = $1', [planId]);
+  });
+
+  test('a user can have only one open followed plan, and scale factors stay within 0.4–2.5', async () => {
+    const user = await seedUser(db);
+    const { templateId } = await curatedTemplate();
+    await asUser(
+      db,
+      user,
+      `insert into public.user_meal_plans (user_id, meal_template_id, scale_factor, started_on) values ($1, $2, 1.2, current_date)`,
+      [user, templateId],
+    );
+    await assert.rejects(
+      asUser(
+        db,
+        user,
+        `insert into public.user_meal_plans (user_id, meal_template_id, scale_factor, started_on) values ($1, $2, 1, current_date)`,
+        [user, templateId],
+      ),
+    );
+    await asUser(db, user, 'update public.user_meal_plans set ended_on = current_date where user_id = $1', [user]);
+    await assert.rejects(
+      asUser(
+        db,
+        user,
+        `insert into public.user_meal_plans (user_id, meal_template_id, scale_factor, started_on) values ($1, $2, 3, current_date)`,
+        [user, templateId],
+      ),
+    );
+  });
+
+  test('DR-8: a logged entry keeps its template-item link', async () => {
+    const user = await seedUser(db);
+    const { itemId } = await userTemplate(user);
+    const target = await asUser(
+      db,
+      user,
+      `insert into public.nutrition_targets (user_id, daily_calories, protein_g, carbs_g, fat_g) values ($1, 2000, 150, 200, 60) returning id`,
+      [user],
+    );
+    const foodId = await food();
+    const entry = await asUser(
+      db,
+      user,
+      `insert into public.food_log_entries (user_id, food_item_id, nutrition_target_id, meal_slot, portion_quantity, log_date, meal_template_item_id)
+       values ($1, $2, $3, 'breakfast', 1, current_date, $4) returning meal_template_item_id`,
+      [user, foodId, target.rows[0].id, itemId],
+    );
+    assert.equal(entry.rows[0].meal_template_item_id, itemId);
+  });
+});
+
 describe('AC-13: account deletion leaves zero residual rows across every user-scoped table', () => {
   test('deleting auth.users (the delete-account edge function\'s own operation) cascades through every table, including superseded plan/target versions', async () => {
     const user = await seedUser(db);
@@ -1440,6 +1623,26 @@ describe('AC-13: account deletion leaves zero residual rows across every user-sc
       [user],
     );
 
+    // FR-7.5/FR-7.7: a user template with an item, followed.
+    const myTemplate = await asUser(
+      db,
+      user,
+      `insert into public.meal_templates (source, owner_user_id, name) values ('user', $1, 'My Week') returning id`,
+      [user],
+    );
+    await asUser(
+      db,
+      user,
+      `insert into public.meal_template_items (meal_template_id, food_item_id, meal_slot, base_portion_quantity) values ($1, $2, 'breakfast', 1)`,
+      [myTemplate.rows[0].id, customFood.rows[0].id],
+    );
+    await asUser(
+      db,
+      user,
+      `insert into public.user_meal_plans (user_id, meal_template_id, started_on) values ($1, $2, current_date)`,
+      [user, myTemplate.rows[0].id],
+    );
+
     // FR-10: Campaign state and ledger.
     await asUser(
       db,
@@ -1471,6 +1674,7 @@ describe('AC-13: account deletion leaves zero residual rows across every user-sc
       'food_log_entries',
       'campaign_state',
       'campaign_ledger',
+      'user_meal_plans',
     ];
     for (const table of tablesWithUserId) {
       const idCol = table === 'profiles' ? 'user_id' : 'user_id';
@@ -1508,5 +1712,7 @@ describe('AC-13: account deletion leaves zero residual rows across every user-sc
       0,
       'user-created private food item must not survive account deletion',
     );
+    const templatesAfter = await asSuperuser(db, 'select 1 from public.meal_templates where owner_user_id = $1', [user]);
+    assert.equal(templatesAfter.rows.length, 0, 'user meal templates must not survive account deletion');
   });
 });

@@ -92,6 +92,7 @@ Phase 12 ─▶ Phase 13 (Cross-Platform QA & Release Prep)
 Phases 8,10,11 ─▶ Phase 14 (Campaign — Kingdom Reborn)
 Phases 3,5,7 ─▶ Phase 15 (Training Efficiency Rules)
 Phases 4,10,14 ─▶ Phase 16 (3D Visual Upgrade)
+Phases 1,6,9 ─▶ Phase 17 (Meal Plans & Nutrition Diary Refresh)
 Phases 4,10,11,16 ─▶ Phase 18 (Avatar World)
 Phase 18 + OQ-19 ─▶ Phase 19 (Avatar World Assets)
 ```
@@ -656,6 +657,39 @@ Phase 4 (3D contract and adapters), Phase 10 (session summary facts, PRs), Phase
 
 ---
 
+## Phase 17 — Meal Plans & Nutrition Diary Refresh
+
+### Goal
+Make the diary easier to read at a glance, and let users follow the same meals all week, either from a day they saved or from a curated starter plan for their goal and cuisine. (FR-3.3 as amended, FR-7.5–FR-7.8, DR-8, UX-13, AC-34–AC-37.) Portion scaling is deterministic core code (AI-1–AI-4); planned meals are logged only when the user taps (FR-7.8).
+
+### Files to create/modify
+- `/supabase/migrations/0016_meal_templates.sql` (new):
+  - `meal_templates`: curated (no owner, read-only to all) or user-owned; `style` (`lean`/`balanced`/`mass`), `cuisine` (`indian_veg`/`indian_nonveg`/`western`), versioning columns (DR-8);
+  - `meal_template_items`: food item, base portion, meal slot, optional weekday (`null` = every day);
+  - `user_meal_plans`: the followed template, stored scale factor, the target it was computed from, start and end dates (at most one open per user);
+  - `food_log_entries.meal_template_item_id` (nullable);
+  - RLS for all of the above in the same file.
+- `/data/food/source/meal_templates.json` (new: the curated plans as data) and `/data/food/scripts/buildMealTemplates.ts` (new, `npm run content:build-meal-templates`) → `/supabase/seed/meal_templates_seed.sql` (generated): 9 curated plans (3 styles × 3 cuisines) built only from USDA `food_items` ids, with deterministic ids.
+- `/packages/core/src/nutrition/mealPlanScaler.ts` (new, pure): template totals, `scaleTemplateToTargets` (one factor, clamped 0.4–2.5, portions rounded to 5 g steps, then nudged one step at a time toward the target), `scaleDayItems`, `itemsForDate`, and `goalToPlanStyle`.
+- `/packages/api-client/src/mealTemplates.ts` (new): list templates, follow or stop a plan, get the active plan, save a day as a template, archive a template. `foodLog.ts` gains `logFoodEntries` (one insert per tapped slot) and the template-item link.
+- `/apps/app/features/nutrition/components/` (new): `CalorieRingCard`, `MacroBarsCard`, `MealSlotCard`, `DateStrip`, `TodayPlanCard`.
+- `/apps/app/features/nutrition/MealPlansScreen.tsx` (new), `ConfirmPortionScreen.tsx` (split out of the diary; adds a macro preview) and `DiaryScreen.tsx` (uses the new cards; date can be changed; add button per slot; save a day as a template).
+
+### Tests
+- Unit (core): scaler rounding and clamping; ±5% accuracy for all 9 curated plans across several targets (AC-35); weekday resolution.
+- api-client: mirrors `foodLog.test.ts`, including the template link on logged entries.
+- RLS (`supabase/tests/adversarial.test.mjs`): no cross-user read, write or delete of user templates or active plans, and no user writes to curated templates (DR-8).
+- Seed checks (`supabase/tests/content.test.mjs`): 9 plans covering all four slots, no meat, fish or egg food in any `indian_veg` plan (AC-36), every plan scalable to 1200–4000 kcal without clamping, and an idempotent seed. AC-35 is also checked against the real plans in `mealPlanScaler.test.ts`.
+- App: the new diary cards, MealPlansScreen, and one-tap logging with its tick (AC-34, AC-37). Existing diary testIDs are kept.
+
+### Acceptance criteria
+AC-34–AC-37 pass on web, iOS and Android. AC-9 and AC-10 still pass. Curated plans show a "not medical advice" note while OQ-18 is open.
+
+### Dependencies
+Phase 6 (nutrition targets), Phase 9 (food items, food log), Phase 1 (RLS pattern). The seed uses the USDA generic-food data already reviewed in `/docs/licensing/food-dataset-licenses.md`, so no new licensing gate is needed.
+
+---
+
 ## Phase 18 — Avatar World
 
 ### Goal
@@ -781,6 +815,7 @@ Carried from `spec.md`, mapped to where they must be resolved before that phase 
 | ~~OQ-15: Game theme and story (city, hero, colony, etc.)~~ — **Resolved 2026-11-14**: Kingdom Reborn, shipped as the Campaign, see `/docs/decisions/OQ-15-16-campaign.md` | Phase 14 |
 | ~~OQ-16: Whether gamification ships in V1 or after; if approved, `intent.md` must be updated~~ — **Resolved 2026-11-14**: approved for V1 as opt-in; `intent.md` updated, see `/docs/decisions/OQ-15-16-campaign.md` | Before Phase 14 starts |
 | OQ-17: Campaign chapters 2–4 content, bosses and world map | Phase 14 follow-up (V1 shows them locked) |
+| OQ-18: Dietitian review and "not medical advice" note for curated meal plans | Before public release of Phase 17 (the note ships in the meantime) |
 | OQ-19: Final avatar/world assets (body source, Mixamo rig and clips, Blender world) and their licensing go/no-go | Phase 19: before `world.glb`/`avatar.glb` replace the Phase 18 placeholders |
 
 None of these block starting Phase 0–1 (infrastructure work), but each must be explicitly resolved (or knowingly deferred with sign-off) before the phase listed above can be marked complete.
@@ -801,7 +836,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-2.7 (day focus, split override, core finisher) | Phase 5 (`packages/core/src/planning/dayPlanner.ts`, `planGenerator.ts` day plans), Phase 11 (Plan screen `DayFocusEditor`) | Added after Phase 13; changes apply through FR-2.4 regeneration. |
 | FR-2.8 (week and month views, past and future) | Phase 5 (`packages/core/src/planning/monthSchedule.ts`), Phase 11 (Plan screen week navigation and `MonthCalendar`; range queries in `packages/api-client` `getCompletedSessionsInRange`, `getScheduleAdjustmentsInRange`) | Added after Phase 13; builds on the FR-2.5 week schedule. |
 | FR-3.1, 3.2 | Phase 6 | |
-| FR-3.3 (no meals/recipes generated) | Phase 6 | Negative requirement — satisfied by not building a meal/recipe generator; no dedicated test beyond absence of that feature surface. |
+| FR-3.3 (no recipes or per-user generated meals; amended 2026-12-14) | Phase 6, Phase 17 | Still forbids recipes and meals invented per user. Curated starter plans are allowed only from food-database items with deterministic scaling (FR-7.7). |
 | FR-4.1–4.4 | Phase 4 | FR-4.4 parity now has measurable acceptance criteria (this revision). |
 | FR-4.5 (male/female body) | Phase 4 (`body-model-female.glb`/`body-demo-female.glb` from `packages/three-model/scripts/buildFemaleMesh.py`; `variant` prop on `BodyModel`/`DemoFigure`), Phase 2 (`profiles.body_model`, migration 0015; Edit Profile "Body model" choice), `packages/core/src/profile/bodyModel.ts` | Added after Phase 14. Female body is a proportioned approximation (spec.md A-8); its asset went through its own Phase 0.5 go/no-go. |
 | FR-5.1–5.5 | Phase 7 | |
@@ -816,6 +851,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | FR-9.3 | Phase 2 (stub), Phase 12 (complete) | |
 | FR-9.4 (no guest mode) | Phase 2 | Test coverage added this revision. |
 | FR-10.1–10.10 (Campaign) | Phase 14 | OQ-15/OQ-16 resolved. |
+| FR-7.5–FR-7.8 (meal templates, curated plans, scaling, one-tap logging) | Phase 17 | Added 2026-12-14. |
 | FR-2.9 (efficient order and selection, RIR), FR-2.10 (supersets) | Phase 15 (`packages/core/src/planning/rules/efficiencyRules.ts`, `planGenerator.ts`, migration 0014, Plan screen) | Added after Phase 14. |
 | FR-5.6 (superset session flow); FR-5.4 rest values updated | Phase 15 (`restRules.ts` `supersetRest`, `SessionScreen.tsx`, `SetLogger.tsx`) | FR-5.4 itself is still owned by Phase 7. |
 | FR-11.1–FR-11.5 (avatar world) | Phase 18 | Added 2026-12-18 from `Gym avatar app plan.xlsx`. Shape math in `packages/core/src/avatar/bodyShape.ts`. |
@@ -845,6 +881,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | DR-5 (versioning) | Phase 1 (schema), Phase 5 & Phase 6 (generation-layer versioning) | Previously unowned; owned this revision. |
 | DR-6 (weekdays, missed-session choices) | Phase 1 (schema: migration 0011, RLS), Phase 12 (re-audit) | Covered by the cross-user RLS tests in `supabase/tests/adversarial.test.mjs`. |
 | DR-7 (append-only Campaign ledger) | Phase 14 (migration 0013, RLS, `packages/core/src/campaign/ledger.ts`) | |
+| DR-8 (versioned meal templates, private user plans) | Phase 17 (migration 0016, RLS) | Covered by cross-user RLS tests. |
 | DR-9 (avatar data on device only) | Phase 18 (`avatarSettings.ts`) | No new tables; cleared on account deletion (PR-4). |
 
 ### UX Requirements
@@ -863,6 +900,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | UX-10 (optional Campaign) | Phase 14 | |
 | UX-11 (summary 3D heat, fly-around, PR celebration) | Phase 16 | |
 | UX-12 (3D kingdom diorama) | Phase 16 | Painted banner fallback under reduced motion. |
+| UX-13 (diary cards, Today's plan) | Phase 17 | Progress values also given as text (NFR-5). |
 | UX-14 (world takes no touches; decorative; reduced motion) | Phase 18 | |
 
 ### Privacy & Security Requirements (PR)
@@ -916,6 +954,7 @@ Every requirement ID from `spec.md` is mapped to at least one owning phase below
 | AC-23–AC-27 | Phase 14 |
 | AC-28–AC-30 | Phase 15 |
 | AC-32, AC-33 | Phase 16 |
+| AC-34–AC-37 | Phase 17 |
 | AC-38–AC-44 | Phase 18 |
 
 ## Previously Unowned Requirements (Now Addressed in This Revision)
@@ -933,7 +972,7 @@ Additionally strengthened (previously owned but under-specified, tightened durin
 
 ## Remaining Unresolved Questions
 
-All open items are tracked in the **Unresolved Questions Blocking Specific Phases** table above (OQ-1 through OQ-17) and require sign-off no later than the phase listed. Of these, the following are genuinely new decisions this revision introduced rather than gaps it closed, and should get explicit attention early since they gate other work:
+All open items are tracked in the **Unresolved Questions Blocking Specific Phases** table above (OQ-1 through OQ-19) and require sign-off no later than the phase listed. Of these, the following are genuinely new decisions this revision introduced rather than gaps it closed, and should get explicit attention early since they gate other work:
 
 - **OQ-13** (licensing go/no-go outcomes) gates the start of Phase 3, Phase 4, and Phase 9 — this is now a hard dependency, not a soft assumption, so a negative outcome on any asset has immediate schedule impact and should be resourced early.
 - **OQ-10** (3D parity numeric tolerance) needs a concrete threshold before Phase 4's parity suite can assert pass/fail rather than just report a delta.

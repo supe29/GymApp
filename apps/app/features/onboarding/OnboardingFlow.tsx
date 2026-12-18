@@ -1,9 +1,12 @@
 import type { GymSupabaseClient } from 'api-client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import NutritionTargetsScreen from '../plan/NutritionTargetsScreen';
 import WorkoutPlanScreen from '../plan/WorkoutPlanScreen';
 import ProfileSetupFlow from '../profile/ProfileSetupFlow';
+import { colors } from '../../theme/theme';
 
 export interface OnboardingFlowProps {
   client?: GymSupabaseClient;
@@ -27,12 +30,44 @@ export default function OnboardingFlow({ client, userId, onComplete }: Onboardin
   const [step, setStep] = useState<OnboardingStep>('profile');
 
   if (step === 'profile') {
-    return <ProfileSetupFlow client={client} userId={userId} onComplete={() => setStep('plan')} />;
+    return (
+      <OnboardingFrame>
+        <ProfileSetupFlow client={client} userId={userId} onComplete={() => setStep('plan')} />
+      </OnboardingFrame>
+    );
   }
 
   if (step === 'plan') {
-    return <WorkoutPlanScreen client={client} userId={userId} onPlanRegenerated={() => setStep('targets')} />;
+    return (
+      <OnboardingFrame>
+        <WorkoutPlanScreen client={client} userId={userId} onPlanRegenerated={() => setStep('targets')} />
+      </OnboardingFrame>
+    );
   }
 
-  return <NutritionTargetsScreen client={client} userId={userId} onTargetsRegenerated={() => onComplete?.()} />;
+  return (
+    <OnboardingFrame>
+      <NutritionTargetsScreen client={client} userId={userId} onTargetsRegenerated={() => onComplete?.()} />
+    </OnboardingFrame>
+  );
 }
+
+/**
+ * Onboarding renders outside every navigator, so nothing else gives it a
+ * header or safe-area padding. Without this frame, the top of each step sat
+ * under the iPhone notch/Dynamic Island and the keyboard covered the inputs.
+ */
+function OnboardingFrame({ children }: { children: ReactNode }) {
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {children}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.bg },
+  fill: { flex: 1 },
+});

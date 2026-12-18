@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DemoFigure } from 'three-model';
 
 import { DEMO_MODEL_CREDIT, demoForExercise } from '../features/exercise-demo/prototypeDemoClips';
@@ -19,6 +19,9 @@ export interface ExerciseDemoPanelProps {
 
 /** How far outside the viewport a figure starts (and keeps) running, so it is ready as it scrolls in. */
 const NEAR_VIEWPORT_MARGIN = '300px';
+const NEAR_VIEWPORT_MARGIN_PX = 300;
+/** How often native re-checks where the panel is (no IntersectionObserver there). */
+const NATIVE_PRESENCE_POLL_MS = 250;
 
 /**
  * Whether the panel is near the screen, and whether it is on it. Each demo
@@ -28,7 +31,8 @@ const NEAR_VIEWPORT_MARGIN = '300px';
  * its demo, so only the figures near the viewport get a live canvas, and
  * of those only the ones actually on screen keep animating: a phone
  * drawing several figures at once while the user scrolls stutters.
- * Without IntersectionObserver (native, tests) every figure stays mounted
+ * Native has no IntersectionObserver, so there the panel's window position is
+ * polled instead. Where that never reports (tests), every figure stays mounted
  * and running.
  */
 function useViewportPresence(): [RefObject<ComponentRef<typeof View> | null>, { near: boolean; visible: boolean }] {
@@ -36,6 +40,33 @@ function useViewportPresence(): [RefObject<ComponentRef<typeof View> | null>, { 
   const observable = Platform.OS === 'web' && typeof IntersectionObserver !== 'undefined';
   const [near, setNear] = useState(!observable);
   const [visible, setVisible] = useState(!observable);
+
+  // Native has no IntersectionObserver: poll the panel's on-screen position
+  // instead. Without this every demo on a session/plan screen kept its own GL
+  // context drawing every frame, and the phone stuttered. A View whose
+  // measureInWindow never calls back (the Jest mock) keeps the defaults:
+  // mounted and running.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let cancelled = false;
+    const check = () => {
+      const node = ref.current as unknown as {
+        measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+      } | null;
+      node?.measureInWindow?.((_x, y, _w, h) => {
+        if (cancelled || h === 0) return;
+        const screenH = Dimensions.get('window').height;
+        setNear(y + h > -NEAR_VIEWPORT_MARGIN_PX && y < screenH + NEAR_VIEWPORT_MARGIN_PX);
+        setVisible(y + h > 0 && y < screenH);
+      });
+    };
+    check();
+    const timer = setInterval(check, NATIVE_PRESENCE_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!observable) return;

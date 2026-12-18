@@ -24,6 +24,7 @@ export * from './progression/rules/incrementRules';
 export * from './progression/evaluateSession';
 export * from './progression/applyProgressionOverlay';
 export * from './nutrition/dailyTotals';
+export * from './nutrition/mealPlanScaler';
 export * from './progress/prCalculator';
 export * from './planning/nextSessionSelector';
 export * from './dates/localDate';

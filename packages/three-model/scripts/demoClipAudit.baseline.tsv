@@ -1,8 +1,7 @@
-# sha256 auditDemoClips.py 9e37ad670e44abf1e59d4b6a33e450834f5557aeb39103e52d1260546529800b
-# sha256 buildDemoMesh.py d8d1ba13cf20599fa48d839152f80309c2e89e91bb3e18b3f68e1a9175f8ca6d
-# sha256 body-demo.glb 429d801d70c21ec310f77b6568579ff9dde2d33695e2e15a4445feed98934ef5
+# sha256 auditDemoClips.py 7d6dfbf70b3b440d0c7f379c400749652847a824ea6e82c02c510611066ea017
+# sha256 buildDemoMesh.py e9f8827674ddad6d48b997294956e4d52397a5b1e5a6731eec944283232c4a58
+# sha256 body-demo.glb 89ca3e8af5e4be332c3c5388cc3c6ba53c995e76c9bc047d1ceb223acab42fe4
 ab_rollout	below_floor		0.043
-arnold_press	pop		48.341
 around_the_world	prop_through_body	prop_dumbbell_l/thigh_l	0.042
 around_the_world	prop_through_body	prop_dumbbell_r/thigh_r	0.042
 balance_board	prop_below_floor		0.050
@@ -19,26 +18,21 @@ bike	prop_through_body	prop_bike/thigh_l	0.050
 bike	prop_through_body	prop_bike/thigh_r	0.050
 bound_diagonal	ankle_limit	L	71.498
 box_jump	limb_short	leg_r	0.030
-box_jump	pop		69.999
 box_jump	prop_floating	prop_box	0.174
 box_jump_seated	limb_short	leg_r	0.050
 box_jump_seated	prop_floating	prop_box	0.124
 box_jump_seated	prop_floating	prop_stool	0.537
 box_jump_side	limb_short	leg_r	0.116
-box_jump_side	pop		69.999
 box_jump_side	prop_floating	prop_box	0.139
 box_one_leg	hip_limit	L	144.934
 box_one_leg	limb_short	leg_r	0.109
-box_over	pop		69.999
 box_over	prop_floating	prop_box	0.135
 box_push_off	limb_short	leg_r	0.134
-box_push_off	pop		69.999
 box_push_off	prop_floating	prop_box	0.170
 box_shuffle	ankle_limit	L	65.604
 box_shuffle	ankle_limit	R	65.604
 box_shuffle	limb_short	leg_l	0.086
 box_shuffle	limb_short	leg_r	0.086
-box_shuffle	pop		69.999
 box_shuffle	prop_floating	prop_box	0.102
 box_switch	limb_short	leg_l	0.084
 box_switch	limb_short	leg_r	0.084
@@ -46,10 +40,6 @@ box_switch	prop_floating	prop_box	0.049
 butt_ups	below_floor		0.019
 calf_donkey	prop_floating	prop_bench_high	0.087
 calf_raise_reverse	prop_below_floor		0.035
-clean	pop		48.503
-clean_and_jerk	pop		48.791
-clean_and_press	pop		56.961
-clean_blocks	pop		48.503
 crunch_decline	prop_sinking	prop_bench_decline	0.064
 crunch_decline_twist	prop_sinking	prop_bench_decline	0.066
 crunch_decline_twist	prop_through_body	prop_bench_decline/thigh_l	0.022
@@ -65,14 +55,12 @@ curl_incline	prop_through_body	prop_dumbbell_l/torso	0.045
 curl_incline	prop_through_body	prop_dumbbell_r/torso	0.045
 curl_incline_alternate	prop_through_body	prop_dumbbell_l/torso	0.045
 curl_incline_alternate	prop_through_body	prop_dumbbell_r/torso	0.045
-curl_preacher_zottman	pop		64.431
 curl_reverse_dumbbell	prop_through_body	prop_dumbbell_l/thigh_l	0.025
 curl_reverse_dumbbell	prop_through_body	prop_dumbbell_r/thigh_r	0.025
 curl_seated	prop_through_body	prop_dumbbell_l/thigh_l	0.049
 curl_seated	prop_through_body	prop_dumbbell_r/thigh_r	0.049
 curl_seated_inner	prop_through_body	prop_dumbbell_l/thigh_l	0.041
 curl_seated_inner	prop_through_body	prop_dumbbell_r/thigh_r	0.041
-curl_zottman	pop		64.505
 curl_zottman	prop_through_body	prop_dumbbell_l/thigh_l	0.031
 curl_zottman	prop_through_body	prop_dumbbell_r/thigh_r	0.031
 deadlift_one_arm_side	hand_off_bar		0.553
@@ -82,9 +70,7 @@ decline_dumbbell_fly	prop_sinking	prop_bench_decline	0.064
 decline_dumbbell_press	prop_sinking	prop_bench_decline	0.064
 depth_jump	ankle_limit	L	79.913
 depth_jump	limb_short	leg_r	0.097
-depth_jump	pop		69.999
 depth_jump	prop_floating	prop_box	0.325
-dumbbell_clean	pop		63.400
 dumbbell_clean	prop_through_body	prop_dumbbell_l/thigh_l	0.038
 dumbbell_clean	prop_through_body	prop_dumbbell_r/thigh_r	0.038
 dumbbell_row	prop_through_body	prop_dumbbell_l/torso	0.021
@@ -96,9 +82,6 @@ floor_ghr	limb_short	leg_r	0.026
 foam_roll_lat	limb_short	arm_r	0.072
 forearm_rotation	prop_sinking	prop_bench_high	0.079
 forearm_rotation_supine	prop_sinking	prop_bench_high	0.079
-front_raise_incline	pop		60.040
-front_sweep_side_raise	pop		50.344
-front_then_side_raise	pop		59.805
 glute_bridge_barbell	hand_off_bar		0.020
 groiners	below_floor		0.030
 groiners	hip_limit	L	141.825
@@ -116,12 +99,8 @@ handstand_pushup	ankle_limit	L	83.628
 handstand_pushup	ankle_limit	R	83.628
 handstand_pushup	limb_short	arm_l	0.083
 handstand_pushup	limb_short	arm_r	0.083
-hang_clean	pop		49.518
-hang_clean_low	pop		49.518
-hang_power_clean	pop		49.518
-hang_snatch	pop		99.208
-hang_snatch_low	pop		99.208
-hanging_leg_raise	pop		50.839
+hang_snatch	pop		48.489
+hang_snatch_low	pop		48.489
 hip_adduction_band	prop_through_body	prop_band/shin_l	0.035
 hip_adduction_cable	prop_through_body	prop_cable_l/shin_l	0.034
 hip_bridge_ball	prop_through_body	prop_stability_ball/torso	0.046
@@ -130,59 +109,39 @@ hip_flexion_band	prop_through_body	prop_band/shin_r	0.026
 hip_kick_cable	prop_through_body	prop_cable_l/shin_r	0.031
 hip_thrust_barbell	hand_off_bar		0.020
 hip_thrust_barbell	prop_sinking	prop_bench_flat	0.087
-hop_butt_kick	pop		102.145
-hop_cone	pop		69.999
-hop_cone_one_leg	pop		69.999
-hop_cone_side	pop		69.999
 hop_cone_side	prop_through_body	prop_cone/shin_l	0.024
 hop_cone_side	prop_through_body	prop_cone/shin_r	0.024
-hop_cone_side_one_leg	pop		69.999
 hop_cone_side_one_leg	prop_through_body	prop_cone/shin_l	0.030
 hyperextension_ball	prop_through_body	prop_stability_ball/torso	0.040
 inchworm	ankle_limit	L	73.528
 inchworm	ankle_limit	R	73.528
 inchworm	below_floor		0.034
 incline_pushup	prop_floating	prop_box	0.056
-incline_pushup_close	pop		53.216
 incline_pushup_close	prop_floating	prop_box	0.056
 incline_pushup_wide	prop_floating	prop_box	0.055
 judo_flip	limb_short	arm_l	0.089
 judo_flip	limb_short	arm_r	0.064
-judo_flip	pop		62.666
-jump_butt_kick	pop		102.145
-jump_rocket	pop		102.145
 jump_star	limb_short	leg_l	0.041
 jump_star	limb_short	leg_r	0.041
-jump_star	pop		75.428
-jump_tuck	pop		102.145
-kettlebell_clean	pop		65.455
 kettlebell_clean	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.029
 kettlebell_clean	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.051
 kettlebell_clean	prop_through_body	prop_hanging_kettlebell_r/shin_r	0.029
 kettlebell_clean	prop_through_body	prop_hanging_kettlebell_r/thigh_r	0.051
-kettlebell_clean_and_jerk_one_arm	pop		78.434
 kettlebell_clean_and_jerk_one_arm	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.033
 kettlebell_clean_and_jerk_one_arm	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.051
-kettlebell_clean_one	pop		63.142
 kettlebell_clean_one	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.032
 kettlebell_clean_one	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.052
-kettlebell_halo	pop		105.921
-kettlebell_hang_clean_one	pop		77.890
 kettlebell_hang_clean_one	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.051
-kettlebell_pass	loop_gap		18.758
-kettlebell_pass	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.052
-kettlebell_pass	prop_through_body	prop_hanging_kettlebell_l/thigh_r	0.052
+kettlebell_pass	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.048
+kettlebell_pass	prop_through_body	prop_hanging_kettlebell_l/thigh_r	0.048
 kettlebell_pirate_ship	limb_short	arm_l	0.100
 kettlebell_pirate_ship	limb_short	arm_r	0.100
-kettlebell_snatch	pop		66.854
 kettlebell_snatch	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.031
 kettlebell_snatch	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.029
 kettlebell_snatch	prop_through_body	prop_hanging_kettlebell_r/shin_r	0.031
 kettlebell_snatch	prop_through_body	prop_hanging_kettlebell_r/thigh_r	0.029
-kettlebell_snatch_one_arm	pop		66.854
 kettlebell_snatch_one_arm	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.031
 kettlebell_snatch_one_arm	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.029
-kettlebell_split_snatch_one_arm	pop		66.714
 kettlebell_split_snatch_one_arm	prop_through_body	prop_hanging_kettlebell_l/shin_l	0.031
 kettlebell_split_snatch_one_arm	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.029
 kettlebell_swing_one	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.048
@@ -194,8 +153,6 @@ kickback_seated	prop_through_body	prop_dumbbell_r/thigh_r	0.051
 kickback_seated_one_arm	prop_through_body	prop_dumbbell_l/thigh_l	0.051
 kickback_seated_one_arm	wrist_limit	R	101.294
 kneeling_jump_squat	below_floor		0.029
-kneeling_jump_squat	pop		56.342
-kneeling_pulley_row_one_arm	pop		91.459
 landmine_180	limb_short	arm_l	0.042
 landmine_180	limb_short	arm_r	0.042
 leg_curl_band	prop_through_body	prop_band/shin_l	0.033
@@ -213,8 +170,6 @@ leg_press_narrow	prop_through_body	prop_cable_beam/torso	0.082
 leg_pull_in	wrist_limit	L	139.141
 leg_pull_in	wrist_limit	R	139.141
 long_bar_row	prop_through_body	prop_long_bar/torso	0.087
-long_jump	pop		69.999
-long_jump_side	pop		69.999
 lunge_kettlebell	prop_through_body	prop_hanging_kettlebell_l/thigh_l	0.039
 lunge_kettlebell	prop_through_body	prop_hanging_kettlebell_r/thigh_r	0.039
 monster_walk	prop_through_body	prop_band/shin_l	0.035
@@ -222,8 +177,6 @@ monster_walk	prop_through_body	prop_band/shin_r	0.035
 mountain_climbers	below_floor		0.019
 mountain_climbers	limb_short	leg_l	0.100
 mountain_climbers	limb_short	leg_r	0.100
-muscle_snatch	pop		66.422
-muscle_up	pop		63.073
 neck_plate_prone	prop_sinking	prop_bench_high	0.079
 one_handed_hang	hand_off_bar		1.191
 overhead_throw	prop_through_body	prop_ball/head	0.067
@@ -232,10 +185,8 @@ pallof_press	limb_short	arm_r	0.048
 pallof_press_rotation	limb_short	arm_r	0.067
 pistol_bar	limb_short	leg_r	0.044
 pistol_kettlebell	limb_short	leg_r	0.044
-power_clean	pop		56.961
-power_clean_blocks	pop		56.961
-power_snatch	pop		114.133
-power_snatch_blocks	pop		114.133
+power_snatch	pop		45.461
+power_snatch_blocks	pop		45.461
 prone_bench_row	prop_sinking	prop_bench_high	0.079
 pullover_decline_barbell	prop_sinking	prop_bench_decline	0.064
 pullup_v_bar	hand_off_bar		0.100
@@ -248,24 +199,16 @@ rear_raise_seated	prop_through_body	prop_dumbbell_r/shin_r	0.024
 reverse_crunch_decline	prop_sinking	prop_bench_decline	0.107
 reverse_crunch_decline	prop_through_body	prop_bench_decline/head	0.044
 reverse_crunch_decline	prop_through_body	prop_bench_decline/torso	0.022
-reverse_fly_crossed	pop		56.504
-reverse_fly_incline_rotate	pop		114.274
-reverse_fly_seated	pop		69.921
-reverse_fly_standing	pop		69.921
 reverse_hyper	prop_sinking	prop_bench_high	0.062
-rope_climb	pop		112.065
 rowing	hip_limit	L	144.464
 rowing	hip_limit	R	144.464
 rowing	limb_short	leg_l	0.135
 rowing	limb_short	leg_r	0.135
 rowing	prop_floating	prop_rower	0.065
 side_bend_dumbbell	prop_through_body	prop_dumbbell_l/thigh_l	0.046
-side_bridge	pop		90.636
-side_jackknife	pop		91.334
 sit_up_decline	prop_sinking	prop_bench_decline	0.066
 sit_up_decline	prop_through_body	prop_bench_decline/thigh_l	0.027
 sit_up_decline	prop_through_body	prop_bench_decline/thigh_r	0.027
-sit_up_press	pop		46.272
 sit_up_press	prop_sinking	prop_bench_decline	0.066
 sit_up_press	prop_through_body	prop_bench_decline/thigh_l	0.027
 sit_up_press	prop_through_body	prop_bench_decline/thigh_r	0.027
@@ -289,12 +232,11 @@ smr_side	below_floor		0.042
 smr_tibialis	hip_limit	L	138.510
 smr_tibialis	hip_limit	R	138.510
 smr_tibialis	limb_short	arm_r	0.033
-snatch	pop		110.418
-snatch_blocks	pop		110.418
+snatch	pop		45.461
+snatch_blocks	pop		45.461
 split_bench_bar	limb_short	leg_l	0.045
 split_bench_dumbbell	limb_short	leg_l	0.045
-split_clean	pop		48.757
-split_snatch	pop		113.645
+split_snatch	pop		45.461
 split_suspended	limb_short	leg_l	0.045
 sprint_start	hip_limit	L	144.032
 sprint_start	limb_short	arm_r	0.028
@@ -342,7 +284,6 @@ stretch_downward_balance	prop_sinking	prop_stability_ball	0.069
 stretch_downward_balance	prop_through_body	prop_stability_ball/torso	0.063
 stretch_downward_balance	wrist_limit	L	114.305
 stretch_downward_balance	wrist_limit	R	114.305
-stretch_dynamic	pop		51.084
 stretch_elbow_circles	elbow_limit	L	165.252
 stretch_elbow_circles	elbow_limit	R	165.252
 stretch_flutter	prop_sinking	prop_bench_flat	0.070
@@ -367,7 +308,6 @@ stretch_kneeling_arch	limb_short	arm_l	0.208
 stretch_kneeling_arch	limb_short	arm_r	0.208
 stretch_leg_up	limb_short	arm_l	0.120
 stretch_locust	limb_short	arm_r	0.037
-stretch_locust	pop		61.260
 stretch_runner	ankle_limit	R	67.284
 stretch_runner	below_floor		0.011
 stretch_runner	hip_limit	L	148.761
@@ -379,9 +319,7 @@ stretch_seated_calf	wrist_limit	R	101.045
 stretch_seated_hamstring	hip_limit	R	144.629
 stretch_seated_hamstring	limb_short	arm_l	0.251
 stretch_seated_hamstring	limb_short	arm_r	0.031
-stretch_side_quad	knee_backwards	R	0.142
 stretch_side_quad_belt	below_floor		0.015
-stretch_side_quad_belt	knee_backwards	R	0.142
 stretch_standing_hamstring	limb_short	leg_l	0.054
 stretch_standing_hamstring	wrist_limit	L	105.051
 stretch_standing_hamstring	wrist_limit	R	105.011
@@ -392,7 +330,6 @@ stretch_toe_touch	limb_short	arm_r	0.723
 stretch_toe_touch	neck_bend		72.800
 stretch_worlds_greatest	limb_short	arm_l	0.202
 stretch_worlds_greatest	limb_short	arm_r	0.208
-stretch_worlds_greatest	pop		126.144
 stretch_worlds_greatest	wrist_limit	L	97.272
 stretch_worlds_greatest	wrist_limit	R	95.380
 stretch_wrist_pull	arm_through_torso		0.052
@@ -405,7 +342,6 @@ tire_flip	limb_short	leg_r	0.055
 tire_flip	prop_through_body	prop_tire/thigh_l	0.021
 turkish_get_up	below_floor		0.043
 turkish_get_up	limb_short	arm_r	0.337
-turkish_get_up	pop		97.748
 turkish_get_up	wrist_limit	R	119.305
 wall_drill	limb_short	leg_l	0.153
 wall_drill	limb_short	leg_r	0.153
