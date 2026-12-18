@@ -715,6 +715,7 @@ OQ-19 (asset licensing) blocks only replacing the placeholders with `world.glb` 
 
 ### Follow-up (separate from Phase 18)
 - `npm run lint` fails before linting anything: ESLint 9 needs a flat `eslint.config.js` and ignores the repo's `.eslintrc.cjs`. Migrate the config (or pin ESLint 8) in its own change, then lint the Phase 18 files. Until then, prettier and `tsc` are the checks run on Phase 18 code.
+- `apps/app/navigation/MainTabs.test.tsx` › "turning the Campaign off hides the tab" is flaky: it fails on most runs, alone or in the full suite (the Campaign tab label is still there after the 5 s `waitFor`), including with the Phase 18 files reverted. Find why hiding the tab doesn't settle under Jest (the navigator timer the test comment mentions) and make the test deterministic, in its own change. `SessionSummary.test.tsx` › "shows the Campaign section only when given one" also fails under full-suite load and passes alone.
 
 ---
 
